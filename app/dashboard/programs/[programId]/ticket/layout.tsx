@@ -41,7 +41,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ITEMS_PER_PAGE, REFRESH_INTERVAL } from "@/app/lib/constants";
 import { useDebouncedCallback } from "use-debounce";
-import Sidebar from "@/app/ui/sidebar";
+import { useResizableWidth } from "@/app/lib/use-resizable-width";
 let savedSidebarScrollTop = 0;
 
 const TICKET_STATUS: Record<
@@ -99,6 +99,13 @@ export default function RootLayout({
   const isFirstLoad = useRef(true);
   const previousData = useRef<ProgramTicketsResponse | null>(null);
   const router = useRouter();
+  const { width: listWidth, handleProps: listResizeHandleProps } =
+    useResizableWidth({
+      storageKey: "programs-sidebar-width",
+      min: 280,
+      max: 900,
+      panelRef: sidebarRef,
+    });
 
   // this useLayoutEffect thing was created with Claude
   useLayoutEffect(() => {
@@ -289,15 +296,12 @@ export default function RootLayout({
 
   return (
     <div className="flex w-full text-sm flex-1 min-h-0">
-      <Sidebar
-        programId={String(params.programId)}
-        programName={program?.name}
-      />
       <div
         ref={sidebarRef}
         onScroll={(e) => {
           savedSidebarScrollTop = e.currentTarget.scrollTop; // this was also Claude
         }}
+        style={listWidth === null ? undefined : { width: listWidth }}
         className="flex flex-col gap-2 w-1/2 min-h-0 overflow-y-auto relative"
       >
         <div className="bg-background px-4 py-2 flex flex-col gap-1 sticky top-0 z-10">
@@ -576,7 +580,8 @@ export default function RootLayout({
               const StatusIcon = status.icon;
               const title = getShortTitle(ticket.message);
               const created = new Date(ticket.dateCreated);
-              const isToday = created.toDateString() === new Date().toDateString();
+              const isToday =
+                created.toDateString() === new Date().toDateString();
               return (
                 <Link
                   href={`/dashboard/programs/${ticket.programId}/ticket/${ticket.id}`}
@@ -643,6 +648,14 @@ export default function RootLayout({
           <div ref={sentinelRef} />
         </div>
       </div>
+      <div
+        {...listResizeHandleProps}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize programs sidebar"
+        tabIndex={0}
+        className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
+      />
       <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
         {children}
       </div>

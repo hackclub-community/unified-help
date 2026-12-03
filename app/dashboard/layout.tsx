@@ -1,0 +1,35 @@
+"use client";
+
+import { fetcher } from "@/app/lib/swr";
+import { ProgramWithAssignees } from "@/app/lib/types";
+import Sidebar from "@/app/ui/sidebar";
+import { useParams } from "next/navigation";
+import useSWR from "swr";
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const params = useParams();
+  const {
+    data: program,
+    error: programError,
+    isLoading: programIsLoading,
+  } = useSWR<ProgramWithAssignees>(
+    params.programId ? `/api/programs/${params.programId}/info` : null,
+    fetcher,
+  );
+  return (
+    <div className="flex w-full text-sm flex-1 min-h-0">
+      <Sidebar
+        programId={params.programId ? String(params.programId) : undefined}
+        programName={program?.name}
+      />
+
+      <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
+        {children}
+      </div>
+    </div>
+  );
+}

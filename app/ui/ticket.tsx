@@ -163,7 +163,6 @@ export default function TicketUI({
 
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
-  const [resolving, setResolving] = useState(false);
   const [ctx, setCtx] = useState(() => {
     if (typeof window === "undefined") return true; // this useState was ai generated
     const stored = localStorage.getItem("ticket-attribution-enabled");
@@ -172,10 +171,6 @@ export default function TicketUI({
   const [internalNote, setInternalNote] = useState(false);
   const [linkingSlack, setLinkingSlack] = useState(false);
   const [reindexing, setReindexing] = useState(false);
-  const [assigning, setAssigning] = useState(false);
-  const [unassigningUserId, setUnassigningUserId] = useState<string | null>(
-    null,
-  );
 
   const { data: programInfo } = useSWR<ProgramWithAssignees>(
     `/api/programs/${programId}/info`,
@@ -189,10 +184,32 @@ export default function TicketUI({
     localStorage.setItem("ticket-attribution-enabled", String(ctx));
   }, [ctx]);
 
+  // Applies `update` to the cached ticket immediately, then runs the action.
+  // On failure the cache is restored; on success it revalidates from the server.
+  function optimisticTicketUpdate<T>(
+    action: Promise<T>,
+    update: (current: TicketWithReplies) => TicketWithReplies,
+  ) {
+    return mutate(action.then(() => undefined), {
+      optimisticData: (current) => update(current as TicketWithReplies),
+      rollbackOnError: true,
+      populateCache: false,
+      revalidate: true,
+    });
+  }
+
   async function handleConnectTag(id: string) {
+    if (!ticket) return;
+    const tag = ticket.program.tags.find((t) => t.id === id);
     try {
-      if (!ticket) return;
-      await connectTag(id, ticket.id, ticket.program.id);
+      await optimisticTicketUpdate(
+        connectTag(id, ticket.id, ticket.program.id),
+        (t) => ({
+          ...t,
+          tag:
+            tag && !t.tag.some((x) => x.id === id) ? [...t.tag, tag] : t.tag,
+        }),
+      );
     } catch {
       toast("Cannot add this tag", {
         indicator: <TriangleAlertIcon />,
@@ -202,9 +219,12 @@ export default function TicketUI({
     }
   }
   async function handleDisconnectTag(id: string) {
+    if (!ticket) return;
     try {
-      if (!ticket) return;
-      await disconnectTag(id, ticket.id, ticket.program.id);
+      await optimisticTicketUpdate(
+        disconnectTag(id, ticket.id, ticket.program.id),
+        (t) => ({ ...t, tag: t.tag.filter((x) => x.id !== id) }),
+      );
     } catch {
       toast("Cannot remove this tag", {
         indicator: <TriangleAlertIcon />,
@@ -284,13 +304,13 @@ export default function TicketUI({
   async function handleResolve() {
     try {
       if (!ticket) return;
-      setResolving(true);
-      await resolveTicket(ticket.id);
+      await optimisticTicketUpdate(resolveTicket(ticket.id), (t) => ({
+        ...t,
+        status: 2,
+      }));
       toast("This ticket has been resolved. It may take some time to update.", {
         indicator: <CheckIcon />,
       });
-      mutate();
-      setResolving(false);
       return;
     } catch (e) {
       const errMsg = e instanceof Error ? e.message : String(e);
@@ -309,7 +329,6 @@ export default function TicketUI({
         });
       }
       console.error(e);
-      setResolving(false);
       return;
     }
   }
@@ -317,13 +336,13 @@ export default function TicketUI({
   async function handleReopen() {
     try {
       if (!ticket) return;
-      setResolving(true);
-      await reopenTicket(ticket.id);
+      await optimisticTicketUpdate(reopenTicket(ticket.id), (t) => ({
+        ...t,
+        status: t.assignees.length > 0 ? 1 : 0,
+      }));
       toast("Reopened the ticket. It may take some time to update.", {
         indicator: <CheckIcon />,
       });
-      mutate();
-      setResolving(false);
       return;
     } catch (e) {
       const errMsg = e instanceof Error ? e.message : String(e);
@@ -342,7 +361,6 @@ export default function TicketUI({
         });
       }
       console.error(e);
-      setResolving(false);
       return;
     }
   }
@@ -350,18 +368,18 @@ export default function TicketUI({
   async function handleMacro(macroId: number) {
     try {
       if (!ticket) return;
-      setResolving(true);
-      await resolveTicketWithMacro(
-        ticket.id,
-        macroId,
-        ticket.messageId,
-        ticket.programId,
+      await optimisticTicketUpdate(
+        resolveTicketWithMacro(
+          ticket.id,
+          macroId,
+          ticket.messageId,
+          ticket.programId,
+        ),
+        (t) => ({ ...t, status: 2 }),
       );
       toast("Marked as resolved. It may take some time to update.", {
         indicator: <CheckIcon />,
       });
-      mutate();
-      setResolving(false);
       return;
     } catch (e) {
       const errMsg = e instanceof Error ? e.message : String(e);
@@ -380,7 +398,6 @@ export default function TicketUI({
         });
       }
       console.error(e);
-      setResolving(false);
       return;
     }
   }
@@ -429,37 +446,52 @@ export default function TicketUI({
   }
 
   async function handleAssign(helperId: string) {
+    if (!ticket) return;
+    const helper = (programInfo?.assignedUsers ?? []).find(
+      (u) => u.id === helperId,
+    );
     try {
-      if (!ticket) return;
-      setAssigning(true);
-      await assignTicketToHelper(ticket.id, ticket.programId, helperId);
-      mutate();
-      setAssigning(false);
+      await optimisticTicketUpdate(
+        assignTicketToHelper(ticket.id, ticket.programId, helperId),
+        (t) => ({
+          ...t,
+          assignees:
+            helper && !t.assignees.some((a) => a.id === helperId)
+              ? [...t.assignees, helper]
+              : t.assignees,
+          status: t.status === 0 ? 1 : t.status,
+        }),
+      );
       return;
     } catch {
       toast("Cannot assign this ticket", {
         indicator: <TriangleAlertIcon />,
         variant: "danger",
       });
-      setAssigning(false);
       return;
     }
   }
 
   async function handleUnassign(userId: string) {
+    if (!ticket) return;
     try {
-      if (!ticket) return;
-      setUnassigningUserId(userId);
-      await unassignTicketUser(ticket.id, ticket.programId, userId);
-      mutate();
-      setUnassigningUserId(null);
+      await optimisticTicketUpdate(
+        unassignTicketUser(ticket.id, ticket.programId, userId),
+        (t) => {
+          const assignees = t.assignees.filter((a) => a.id !== userId);
+          return {
+            ...t,
+            assignees,
+            status: assignees.length === 0 ? 0 : t.status,
+          };
+        },
+      );
       return;
     } catch {
       toast("Cannot unassign this helper", {
         indicator: <TriangleAlertIcon />,
         variant: "danger",
       });
-      setUnassigningUserId(null);
       return;
     }
   }
@@ -507,21 +539,9 @@ export default function TicketUI({
               <div className="flex gap-2 items-center shrink-0">
                 {ticket.program.allowResolver && ticket.status !== 2 && (
                   <ButtonGroup>
-                    <Button
-                      onClick={handleResolve}
-                      isPending={resolving}
-                      variant="primary"
-                    >
-                      {resolving ? (
-                        <>
-                          <Spinner color="current" /> Resolving...
-                        </>
-                      ) : (
-                        <>
-                          <CheckIcon />
-                          Resolve
-                        </>
-                      )}
+                    <Button onClick={handleResolve} variant="primary">
+                      <CheckIcon />
+                      Resolve
                     </Button>
                     {ticket.program.managed && (
                       <Dropdown>
@@ -553,21 +573,9 @@ export default function TicketUI({
                   </ButtonGroup>
                 )}
                 {ticket.program.allowResolver && ticket.status === 2 && (
-                  <Button
-                    onClick={handleReopen}
-                    isPending={resolving}
-                    variant="secondary"
-                  >
-                    {resolving ? (
-                      <>
-                        <Spinner color="current" /> Reopening...
-                      </>
-                    ) : (
-                      <>
-                        <CircleIcon />
-                        Reopen
-                      </>
-                    )}
+                  <Button onClick={handleReopen} variant="secondary">
+                    <CircleIcon />
+                    Reopen
                   </Button>
                 )}
                 <Link
@@ -683,7 +691,6 @@ export default function TicketUI({
                                   e.stopPropagation();
                                   handleUnassign(user.id);
                                 }}
-                                disabled={unassigningUserId === user.id}
                                 className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 bg-danger text-danger-foreground rounded-full hover:opacity-80 disabled:opacity-50"
                               >
                                 <XIcon width={10} />
@@ -703,7 +710,6 @@ export default function TicketUI({
                       <Dropdown>
                         <Button
                           isIconOnly
-                          isPending={assigning}
                           variant="secondary"
                           aria-label="Assign helper"
                         >
