@@ -504,80 +504,240 @@ export default function TicketUI({
                   <span className="text-muted italic">[No title provided]</span>
                 )}
               </h2>
-              {isAdmin && (
-                <div className="flex gap-2 items-center shrink-0">
+              <div className="flex gap-2 items-center shrink-0">
+                {ticket.program.allowResolver && ticket.status !== 2 && (
+                  <ButtonGroup>
+                    <Button
+                      onClick={handleResolve}
+                      isPending={resolving}
+                      variant="primary"
+                    >
+                      {resolving ? (
+                        <>
+                          <Spinner color="current" /> Resolving...
+                        </>
+                      ) : (
+                        <>
+                          <CheckIcon />
+                          Resolve
+                        </>
+                      )}
+                    </Button>
+                    {ticket.program.managed && (
+                      <Dropdown>
+                        <Button
+                          isIconOnly
+                          variant="primary"
+                          aria-label="Resolve with macro"
+                        >
+                          <ChevronDownIcon />
+                        </Button>
+                        <Dropdown.Popover>
+                          <Dropdown.Menu>
+                            {MANAGED_PROGRAM_MACROS.filter(
+                              (m) =>
+                                m.action === "resolve" &&
+                                m.macro !== "?resolve",
+                            ).map((m, i) => (
+                              <Dropdown.Item
+                                key={m.macro}
+                                onClick={() => handleMacro(i)}
+                              >
+                                {m.label}
+                              </Dropdown.Item>
+                            ))}
+                          </Dropdown.Menu>
+                        </Dropdown.Popover>
+                      </Dropdown>
+                    )}
+                  </ButtonGroup>
+                )}
+                {ticket.program.allowResolver && ticket.status === 2 && (
+                  <Button
+                    onClick={handleReopen}
+                    isPending={resolving}
+                    variant="secondary"
+                  >
+                    {resolving ? (
+                      <>
+                        <Spinner color="current" /> Reopening...
+                      </>
+                    ) : (
+                      <>
+                        <CircleIcon />
+                        Reopen
+                      </>
+                    )}
+                  </Button>
+                )}
+                <Link
+                  href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
+                  target="_blank"
+                >
                   <Button
                     onClick={handleTicketDelete}
                     variant="ghost"
                     isIconOnly
                   >
-                    <TrashIcon />
+                    <FaSlack width={16} />
                   </Button>
-                  <Link
-                    href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
-                    target="_blank"
-                  >
+                </Link>
+                {isHelper && (
+                  <Dropdown>
+                    <Button variant="ghost" isIconOnly>
+                      <TagIcon width={12} />
+                    </Button>
+                    <Dropdown.Popover>
+                      <Dropdown.Menu>
+                        {ticket.program.tags.map((t) => (
+                          <Dropdown.Item
+                            onClick={() => handleConnectTag(t.id)}
+                            key={t.id}
+                          >
+                            {t.name}
+                          </Dropdown.Item>
+                        ))}
+                      </Dropdown.Menu>
+                    </Dropdown.Popover>
+                  </Dropdown>
+                )}
+                {isAdmin && (
+                  <>
                     <Button
                       onClick={handleTicketDelete}
                       variant="ghost"
                       isIconOnly
                     >
-                      <FaSlack width={16} />
+                      <TrashIcon />
                     </Button>
-                  </Link>
-                  {isHelper && (
-                    <Dropdown>
-                      <Button variant="ghost" isIconOnly>
-                        <TagIcon width={12} />
-                      </Button>
-                      <Dropdown.Popover>
-                        <Dropdown.Menu>
-                          {ticket.program.tags.map((t) => (
-                            <Dropdown.Item
-                              onClick={() => handleConnectTag(t.id)}
-                              key={t.id}
-                            >
-                              {t.name}
-                            </Dropdown.Item>
-                          ))}
-                        </Dropdown.Menu>
-                      </Dropdown.Popover>
-                    </Dropdown>
-                  )}
-                  <Button
-                    onClick={handleReindex}
-                    isPending={reindexing}
-                    variant="ghost"
-                    isIconOnly
-                  >
-                    {reindexing ? (
-                      <>
-                        <Spinner color="current" />
-                      </>
-                    ) : (
-                      <>
-                        <RefreshCwIcon />
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
+                    <Button
+                      onClick={handleReindex}
+                      isPending={reindexing}
+                      variant="ghost"
+                      isIconOnly
+                    >
+                      {reindexing ? (
+                        <>
+                          <Spinner color="current" />
+                        </>
+                      ) : (
+                        <>
+                          <RefreshCwIcon />
+                        </>
+                      )}
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
             <div className="flex justify-between gap-4">
-              <div className="flex gap-3 min-w-0">
-                <Link
-                  href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
-                >
-                  <Avatar>
-                    <Avatar.Image
-                      src={`https://cachet.dunkirk.sh/users/${ticket.slackUser.id}/r`}
-                      alt="Profile picture"
-                    />
-                    <Avatar.Fallback>
-                      {ticket.slackUser.username.substring(0, 1)}
-                    </Avatar.Fallback>
-                  </Avatar>
-                </Link>
+              <div className="flex gap-3 min-w-0 items-center">
+                <div className="flex flex-row items-center justify-center -space-x-2">
+                  <Tooltip delay={0}>
+                    <Tooltip.Trigger>
+                      <div className="relative inline-block">
+                        <Link
+                          href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
+                          target="_blank"
+                        >
+                          <Avatar size="sm">
+                            <Avatar.Image
+                              src={`https://cachet.dunkirk.sh/users/${ticket.slackUser.id}/r`}
+                              alt="Profile picture"
+                            />
+                            <Avatar.Fallback>
+                              {ticket.slackUser.username.substring(0, 1)}
+                            </Avatar.Fallback>
+                          </Avatar>
+                        </Link>
+                      </div>
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                      {ticket.slackUser.username}
+                    </Tooltip.Content>
+                  </Tooltip>
+                  {ticket.assignees.map((user) => (
+                    <Tooltip delay={0} key={user.id}>
+                      <Tooltip.Trigger>
+                        <div className="relative inline-block">
+                          <Link
+                            href={`/profile/${user.id}/program/${ticket.programId}`}
+                            target="_blank"
+                          >
+                            <Avatar size="sm">
+                              <Avatar.Image
+                                src={`https://cachet.dunkirk.sh/users/${user.id}/r`}
+                                alt="Profile picture"
+                              />
+                              <Avatar.Fallback>
+                                {user.username.substring(0, 1)}
+                              </Avatar.Fallback>
+                            </Avatar>
+                          </Link>
+                          {isHelper &&
+                            ticket.program.managed &&
+                            ticket.status !== 2 && (
+                              <button
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  handleUnassign(user.id);
+                                }}
+                                disabled={unassigningUserId === user.id}
+                                className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 bg-danger text-danger-foreground rounded-full hover:opacity-80 disabled:opacity-50"
+                              >
+                                <XIcon width={10} />
+                              </button>
+                            )}
+                        </div>
+                      </Tooltip.Trigger>
+                      <Tooltip.Content>
+                        <p>{user.username}</p>
+                      </Tooltip.Content>
+                    </Tooltip>
+                  ))}
+
+                  {isHelper &&
+                    ticket.program.managed &&
+                    ticket.status !== 2 && (
+                      <Dropdown>
+                        <Button
+                          isIconOnly
+                          isPending={assigning}
+                          variant="secondary"
+                          aria-label="Assign helper"
+                        >
+                          <UserPlusIcon />
+                        </Button>
+                        <Dropdown.Popover>
+                          <Dropdown.Menu>
+                            {(programInfo?.assignedUsers ?? []).filter(
+                              (u) =>
+                                !ticket.assignees.some((a) => a.id === u.id),
+                            ).length === 0 && (
+                              <Dropdown.Item isDisabled key="none">
+                                No other helpers
+                              </Dropdown.Item>
+                            )}
+                            {(programInfo?.assignedUsers ?? [])
+                              .filter(
+                                (u) =>
+                                  !ticket.assignees.some((a) => a.id === u.id),
+                              )
+                              .map((u) => (
+                                <Dropdown.Item
+                                  key={u.id}
+                                  onClick={() => handleAssign(u.id)}
+                                >
+                                  {u.username}
+                                </Dropdown.Item>
+                              ))}
+                          </Dropdown.Menu>
+                        </Dropdown.Popover>
+                      </Dropdown>
+                    )}
+                </div>
+
                 <div className="flex flex-col gap-2 min-w-0">
                   <div className="flex flex-row gap-2 items-center flex-wrap">
                     <Link
@@ -586,109 +746,7 @@ export default function TicketUI({
                       <p className="font-medium">{ticket.slackUser.username}</p>
                     </Link>
                   </div>
-                  {ticket.status === 0 && (
-                    <div className="flex items-center gap-2 text-[var(--warning)]">
-                      <CircleDashedIcon width={16} /> Open
-                    </div>
-                  )}
-                  {ticket.status === 1 && (
-                    <div className="flex items-center gap-2 text-blue-500">
-                      <CircleIcon width={16} /> Assigned
-                    </div>
-                  )}
-                  {ticket.status === 2 && (
-                    <div className="flex items-center gap-2 text-[var(--success)]">
-                      <CheckIcon width={16} /> Resolved
-                    </div>
-                  )}
-                  <div className="flex flex-row gap-2 items-center">
-                    <div className="flex -space-x-2">
-                      {ticket.assignees.map((user) => (
-                        <Tooltip delay={0} key={user.id}>
-                          <Tooltip.Trigger>
-                            <div className="relative inline-block">
-                              <Link
-                                href={`/profile/${user.id}/program/${ticket.programId}`}
-                                target="_blank"
-                              >
-                                <Avatar size="sm">
-                                  <Avatar.Image
-                                    src={`https://cachet.dunkirk.sh/users/${user.id}/r`}
-                                    alt="Profile picture"
-                                  />
-                                  <Avatar.Fallback>
-                                    {user.username.substring(0, 1)}
-                                  </Avatar.Fallback>
-                                </Avatar>
-                              </Link>
-                              {isHelper &&
-                                ticket.program.managed &&
-                                ticket.status !== 2 && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      handleUnassign(user.id);
-                                    }}
-                                    disabled={unassigningUserId === user.id}
-                                    className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 bg-danger text-danger-foreground rounded-full hover:opacity-80 disabled:opacity-50"
-                                  >
-                                    <XIcon width={10} />
-                                  </button>
-                                )}
-                            </div>
-                          </Tooltip.Trigger>
-                          <Tooltip.Content>
-                            <p>{user.username}</p>
-                          </Tooltip.Content>
-                        </Tooltip>
-                      ))}
-                    </div>
-                    {ticket.assignees.length === 0 && (
-                      <p className="text-muted">No assignees</p>
-                    )}
-                    {isHelper &&
-                      ticket.program.managed &&
-                      ticket.status !== 2 && (
-                        <Dropdown>
-                          <Button
-                            isIconOnly
-                            isPending={assigning}
-                            variant="secondary"
-                            aria-label="Assign helper"
-                          >
-                            <UserPlusIcon />
-                          </Button>
-                          <Dropdown.Popover>
-                            <Dropdown.Menu>
-                              {(programInfo?.assignedUsers ?? []).filter(
-                                (u) =>
-                                  !ticket.assignees.some((a) => a.id === u.id),
-                              ).length === 0 && (
-                                <Dropdown.Item isDisabled key="none">
-                                  No other helpers
-                                </Dropdown.Item>
-                              )}
-                              {(programInfo?.assignedUsers ?? [])
-                                .filter(
-                                  (u) =>
-                                    !ticket.assignees.some(
-                                      (a) => a.id === u.id,
-                                    ),
-                                )
-                                .map((u) => (
-                                  <Dropdown.Item
-                                    key={u.id}
-                                    onClick={() => handleAssign(u.id)}
-                                  >
-                                    {u.username}
-                                  </Dropdown.Item>
-                                ))}
-                            </Dropdown.Menu>
-                          </Dropdown.Popover>
-                        </Dropdown>
-                      )}
-                  </div>
+
                   <div className="flex gap-2 items-center flex-wrap">
                     {ticket.tag.map((t) => (
                       <Chip key={t.id}>
@@ -777,72 +835,6 @@ export default function TicketUI({
                   </div>
                 )}
               </div>
-            </div>
-            <div className="flex gap-2 items-center flex-wrap">
-              {ticket.program.allowResolver && ticket.status !== 2 && (
-                <ButtonGroup>
-                  <Button
-                    onClick={handleResolve}
-                    isPending={resolving}
-                    variant="primary"
-                  >
-                    {resolving ? (
-                      <>
-                        <Spinner color="current" /> Resolving...
-                      </>
-                    ) : (
-                      <>
-                        <CheckIcon />
-                        Resolve
-                      </>
-                    )}
-                  </Button>
-                  {ticket.program.managed && (
-                    <Dropdown>
-                      <Button
-                        isIconOnly
-                        variant="primary"
-                        aria-label="Resolve with macro"
-                      >
-                        <ChevronDownIcon />
-                      </Button>
-                      <Dropdown.Popover>
-                        <Dropdown.Menu>
-                          {MANAGED_PROGRAM_MACROS.filter(
-                            (m) =>
-                              m.action === "resolve" && m.macro !== "?resolve",
-                          ).map((m, i) => (
-                            <Dropdown.Item
-                              key={m.macro}
-                              onClick={() => handleMacro(i)}
-                            >
-                              {m.label}
-                            </Dropdown.Item>
-                          ))}
-                        </Dropdown.Menu>
-                      </Dropdown.Popover>
-                    </Dropdown>
-                  )}
-                </ButtonGroup>
-              )}
-              {ticket.program.allowResolver && ticket.status === 2 && (
-                <Button
-                  onClick={handleReopen}
-                  isPending={resolving}
-                  variant="secondary"
-                >
-                  {resolving ? (
-                    <>
-                      <Spinner color="current" /> Reopening...
-                    </>
-                  ) : (
-                    <>
-                      <CircleIcon />
-                      Reopen
-                    </>
-                  )}
-                </Button>
-              )}
             </div>
           </div>
           <div className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
@@ -990,90 +982,83 @@ export default function TicketUI({
                   />
                 );
               })}
-              {isHelper &&
-                signedInUser &&
-                allowReply &&
-                (slackAuthenticated ? (
-                  <div className="flex flex-col gap-2 w-full">
-                    <div className="flex gap-3 items-center">
-                      <TextArea
-                        className="w-full"
-                        rows={1}
-                        placeholder={
-                          internalNote ? "Add an internal note..." : "Reply..."
-                        }
-                        onChange={(e) => setMessage(e.target.value)}
-                        value={message}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            if (message.length > 0 && !sending) {
-                              handlePostMessage();
-                            }
-                          }
-                        }}
-                      />
-                      <Button
-                        onClick={handlePostMessage}
-                        isPending={sending}
-                        isDisabled={message.length === 0}
-                      >
-                        {sending ? (
-                          <>
-                            <Spinner color="current" />
-                            {internalNote ? "Adding..." : "Sending..."}
-                          </>
-                        ) : internalNote ? (
-                          <>
-                            <PlusIcon />
-                            Add note
-                          </>
-                        ) : (
-                          <>
-                            <SendIcon />
-                            Send
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                    <Checkbox
-                      isSelected={internalNote}
-                      onChange={setInternalNote}
-                    >
-                      <Checkbox.Content>
-                        <Checkbox.Control>
-                          <Checkbox.Indicator />
-                        </Checkbox.Control>
-                        Internal note
-                      </Checkbox.Content>
-                    </Checkbox>
-                  </div>
-                ) : (
-                  <Alert status="warning">
-                    <Alert.Indicator />
-                    <Alert.Content>
-                      <Alert.Title>
-                        To reply, link your Slack account.
-                      </Alert.Title>
-                      <Alert.Description>
-                        <Button
-                          onClick={handleLinkSlack}
-                          isPending={linkingSlack}
-                        >
-                          {linkingSlack ? (
-                            <>
-                              <Spinner color="current" /> Linking...
-                            </>
-                          ) : (
-                            "Sign in with Slack"
-                          )}
-                        </Button>
-                      </Alert.Description>
-                    </Alert.Content>
-                  </Alert>
-                ))}
             </div>
           </div>
+          {isHelper && signedInUser && allowReply && (
+            <div className="shrink-0 p-4 border-t">
+              {slackAuthenticated ? (
+                <div className="flex flex-col gap-2 w-full">
+                  <div className="flex gap-3 items-center">
+                    <TextArea
+                      className="w-full"
+                      rows={1}
+                      placeholder={
+                        internalNote ? "Add an internal note..." : "Reply..."
+                      }
+                      onChange={(e) => setMessage(e.target.value)}
+                      value={message}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          if (message.length > 0 && !sending) {
+                            handlePostMessage();
+                          }
+                        }
+                      }}
+                    />
+                    <Button
+                      onClick={handlePostMessage}
+                      isPending={sending}
+                      isDisabled={message.length === 0}
+                    >
+                      {sending ? (
+                        <>
+                          <Spinner color="current" />
+                          {internalNote ? "Adding..." : "Sending..."}
+                        </>
+                      ) : internalNote ? (
+                        <>
+                          <PlusIcon />
+                          Add note
+                        </>
+                      ) : (
+                        <>
+                          <SendIcon />
+                          Send
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  <Checkbox isSelected={internalNote} onChange={setInternalNote}>
+                    <Checkbox.Content>
+                      <Checkbox.Control>
+                        <Checkbox.Indicator />
+                      </Checkbox.Control>
+                      Internal note
+                    </Checkbox.Content>
+                  </Checkbox>
+                </div>
+              ) : (
+                <Alert status="warning">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>To reply, link your Slack account.</Alert.Title>
+                    <Alert.Description>
+                      <Button onClick={handleLinkSlack} isPending={linkingSlack}>
+                        {linkingSlack ? (
+                          <>
+                            <Spinner color="current" /> Linking...
+                          </>
+                        ) : (
+                          "Sign in with Slack"
+                        )}
+                      </Button>
+                    </Alert.Description>
+                  </Alert.Content>
+                </Alert>
+              )}
+            </div>
+          )}
         </>
       )}
     </Card>
