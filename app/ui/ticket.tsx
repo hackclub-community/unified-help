@@ -3,6 +3,8 @@
 import { fetcher } from "@/app/lib/swr";
 import {
   Avatar,
+  Card,
+  Checkbox,
   Chip,
   Button,
   ButtonGroup,
@@ -12,7 +14,6 @@ import {
   toast,
   TextArea,
   Spinner,
-  Switch,
   Skeleton,
 } from "@heroui/react";
 import {
@@ -30,7 +31,7 @@ import {
   TagIcon,
   TrashIcon,
   TriangleAlertIcon,
-  UserIcon,
+  UserPlusIcon,
   XIcon,
 } from "lucide-react";
 import useSWR from "swr";
@@ -64,6 +65,7 @@ import {
 import { useEffect, useState } from "react";
 import { SlackUser } from "@/generated/prisma/browser";
 import { authClient } from "../lib/auth-client";
+import { FaSlack } from "react-icons/fa";
 
 // Placeholder for a single post (avatar + name + message lines).
 const PostSkeleton = ({ lines }: { lines: number }) => (
@@ -128,6 +130,7 @@ export default function TicketUI({
   allowReply,
   slackAuthenticated,
   isAdmin,
+  initialTicket,
 }: {
   id: string;
   programId: string;
@@ -137,6 +140,7 @@ export default function TicketUI({
   allowReply: boolean;
   slackAuthenticated: boolean;
   isAdmin: boolean;
+  initialTicket?: TicketWithReplies;
 }) {
   const {
     data: ticket,
@@ -145,6 +149,9 @@ export default function TicketUI({
     mutate,
   } = useSWR<TicketWithReplies>(`/api/ticket/${id}`, fetcher, {
     refreshInterval: REFRESH_INTERVAL,
+    fallbackData: initialTicket,
+    // the server already rendered this ticket, so skip the mount-time refetch
+    revalidateOnMount: false,
   });
 
   const { data: attachmentsData } = useSWR<{
@@ -162,8 +169,7 @@ export default function TicketUI({
     const stored = localStorage.getItem("ticket-attribution-enabled");
     return stored === null ? true : stored === "true";
   });
-  const [sendingINote, setSendingINote] = useState(false);
-  const [inote, setINote] = useState("");
+  const [internalNote, setInternalNote] = useState(false);
   const [linkingSlack, setLinkingSlack] = useState(false);
   const [reindexing, setReindexing] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -182,17 +188,6 @@ export default function TicketUI({
   useEffect(() => {
     localStorage.setItem("ticket-attribution-enabled", String(ctx));
   }, [ctx]);
-
-  let backgroundColor = "var(--surface-secondary)";
-  if (ticket && ticket.status === 0) {
-    backgroundColor = "color-mix(in oklab, var(--warning) 12%, var(--surface))";
-  }
-  if (ticket && ticket.status === 1) {
-    backgroundColor = "color-mix(in oklab, #3b82f6 18%, var(--surface))";
-  }
-  if (ticket && ticket.status === 2) {
-    backgroundColor = "color-mix(in oklab, #22c55e 24%, var(--surface))";
-  }
 
   async function handleConnectTag(id: string) {
     try {
@@ -223,10 +218,20 @@ export default function TicketUI({
     try {
       if (!ticket) return;
       setSending(true);
-      await replyToTicket(ticket.id, ticket.programId, message, ctx);
-      toast("This message has been posted. It may take some time to update.", {
-        indicator: <CheckIcon />,
-      });
+      if (internalNote) {
+        await postINote(ticket.id, ticket.programId, message);
+        toast("This internal note has been posted.", {
+          indicator: <CheckIcon />,
+        });
+      } else {
+        await replyToTicket(ticket.id, ticket.programId, message, ctx);
+        toast(
+          "This message has been posted. It may take some time to update.",
+          {
+            indicator: <CheckIcon />,
+          },
+        );
+      }
       setMessage("");
       mutate();
       setSending(false);
@@ -268,7 +273,7 @@ export default function TicketUI({
     setLinkingSlack(true);
     await authClient.oauth2.link({
       providerId: "slack",
-      callbackURL: `/programs/${programId}/ticket/${id}`,
+      callbackURL: `/dashboard/programs/${programId}/ticket/${id}`,
     });
   }
 
@@ -423,29 +428,6 @@ export default function TicketUI({
     }
   }
 
-  async function handlePostINote() {
-    try {
-      if (!ticket) return;
-      setSendingINote(true);
-      await postINote(ticket.id, ticket.programId, inote);
-      toast("This internal note has been posted.", {
-        indicator: <CheckIcon />,
-      });
-      setINote("");
-      mutate();
-      setSendingINote(false);
-      return;
-    } catch (e) {
-      toast("An error occured when posting", {
-        indicator: <TriangleAlertIcon />,
-        variant: "danger",
-      });
-      console.error(e);
-      setSending(false);
-      return;
-    }
-  }
-
   async function handleAssign(helperId: string) {
     try {
       if (!ticket) return;
@@ -482,8 +464,23 @@ export default function TicketUI({
     }
   }
 
+  const timeline = ticket
+    ? [
+        ...ticket.replies.map((r) => ({
+          kind: "reply" as const,
+          date: new Date(r.dateCreated).getTime(),
+          r,
+        })),
+        ...(isHelper ? inotes : []).map((n) => ({
+          kind: "note" as const,
+          date: new Date(n.dateCreated).getTime(),
+          n,
+        })),
+      ].sort((a, b) => a.date - b.date)
+    : [];
+
   return (
-    <>
+    <Card className="m-2 p-0 gap-0 overflow-hidden h-full min-h-0 flex flex-col">
       {(ticketIsLoading || !ticket) && !ticketError && <TicketSkeleton />}
       {ticketError && (
         <Alert status="danger">
@@ -498,52 +495,113 @@ export default function TicketUI({
       )}
       {!ticketIsLoading && ticket && (
         <>
-          <div
-            className="flex justify-between sticky top-0 bg-background p-4 z-10"
-            style={{ backgroundColor: backgroundColor }}
-          >
-            <div className="flex gap-4 flex-1">
-              <Link
-                href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
-              >
-                <Avatar>
-                  <Avatar.Image
-                    src={`https://cachet.dunkirk.sh/users/${ticket.slackUser.id}/r`}
-                    alt="Profile picture"
-                  />
-                  <Avatar.Fallback>
-                    {ticket.slackUser.username.substring(0, 1)}
-                  </Avatar.Fallback>
-                </Avatar>
-              </Link>
-
-              <div className="flex flex-col gap-2">
-                <h2 className="font-bold text-xl">
-                  {getShortTitle(ticket.message).length > 0 ? (
-                    getShortTitle(ticket.message)
-                  ) : (
-                    <span className="text-muted italic">
-                      [No title provided]
-                    </span>
+          <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
+            <div className="flex justify-between gap-4">
+              <h2 className="text-xl">
+                {getShortTitle(ticket.message).length > 0 ? (
+                  getShortTitle(ticket.message)
+                ) : (
+                  <span className="text-muted italic">[No title provided]</span>
+                )}
+              </h2>
+              {isAdmin && (
+                <div className="flex gap-2 items-center shrink-0">
+                  <Button
+                    onClick={handleTicketDelete}
+                    variant="ghost"
+                    isIconOnly
+                  >
+                    <TrashIcon />
+                  </Button>
+                  <Link
+                    href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
+                    target="_blank"
+                  >
+                    <Button
+                      onClick={handleTicketDelete}
+                      variant="ghost"
+                      isIconOnly
+                    >
+                      <FaSlack width={16} />
+                    </Button>
+                  </Link>
+                  {isHelper && (
+                    <Dropdown>
+                      <Button variant="ghost" isIconOnly>
+                        <TagIcon width={12} />
+                      </Button>
+                      <Dropdown.Popover>
+                        <Dropdown.Menu>
+                          {ticket.program.tags.map((t) => (
+                            <Dropdown.Item
+                              onClick={() => handleConnectTag(t.id)}
+                              key={t.id}
+                            >
+                              {t.name}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.Menu>
+                      </Dropdown.Popover>
+                    </Dropdown>
                   )}
-                </h2>
-                <div className="flex flex-row gap-4 items-center">
+                  <Button
+                    onClick={handleReindex}
+                    isPending={reindexing}
+                    variant="ghost"
+                    isIconOnly
+                  >
+                    {reindexing ? (
+                      <>
+                        <Spinner color="current" />
+                      </>
+                    ) : (
+                      <>
+                        <RefreshCwIcon />
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-between gap-4">
+              <div className="flex gap-3 min-w-0">
+                <Link
+                  href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
+                >
+                  <Avatar>
+                    <Avatar.Image
+                      src={`https://cachet.dunkirk.sh/users/${ticket.slackUser.id}/r`}
+                      alt="Profile picture"
+                    />
+                    <Avatar.Fallback>
+                      {ticket.slackUser.username.substring(0, 1)}
+                    </Avatar.Fallback>
+                  </Avatar>
+                </Link>
+                <div className="flex flex-col gap-2 min-w-0">
+                  <div className="flex flex-row gap-2 items-center flex-wrap">
+                    <Link
+                      href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
+                    >
+                      <p className="font-medium">{ticket.slackUser.username}</p>
+                    </Link>
+                  </div>
                   {ticket.status === 0 && (
-                    <Chip color="warning" variant="primary">
+                    <div className="flex items-center gap-2 text-[var(--warning)]">
                       <CircleDashedIcon width={16} /> Open
-                    </Chip>
+                    </div>
                   )}
                   {ticket.status === 1 && (
-                    <Chip color="accent" variant="primary">
+                    <div className="flex items-center gap-2 text-blue-500">
                       <CircleIcon width={16} /> Assigned
-                    </Chip>
+                    </div>
                   )}
                   {ticket.status === 2 && (
-                    <Chip color="success" variant="primary">
+                    <div className="flex items-center gap-2 text-[var(--success)]">
                       <CheckIcon width={16} /> Resolved
-                    </Chip>
+                    </div>
                   )}
-                  <div className="flex flex-col gap-6">
+                  <div className="flex flex-row gap-2 items-center">
                     <div className="flex -space-x-2">
                       {ticket.assignees.map((user) => (
                         <Tooltip delay={0} key={user.id}>
@@ -586,77 +644,52 @@ export default function TicketUI({
                         </Tooltip>
                       ))}
                     </div>
-                  </div>
-                  {ticket.assignees.length === 0 && (
-                    <p className="text-muted">No assignees</p>
-                  )}
-                  {ticket.responseTime !== 0 && ticket.status > 0 && (
-                    <div className="flex items-center gap-2">
-                      <ReplyIcon width={16} className="text-muted" />
-                      <p className="text-muted">
-                        {ticket.responseTime < 60 && (
-                          <>
-                            {Math.round(ticket.responseTime * 100) / 100}{" "}
-                            seconds
-                          </>
-                        )}
-                        {ticket.responseTime >= 60 && (
-                          <>
-                            {Math.round((ticket.responseTime / 60) * 100) / 100}{" "}
-                            minutes
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                  {ticket.resolveTime !== 0 &&
-                    ticket.responseTime !== 0 &&
-                    ticket.status == 2 && (
-                      <div className="flex items-center gap-2 text-muted">
-                        {ticket.resolveTime > ticket.responseTime &&
-                          ticket.resolveTime - ticket.responseTime < 60 && (
-                            <>
-                              <ClockIcon width={16} className="text-muted" />
-                              {Math.round(
-                                (ticket.resolveTime - ticket.responseTime) *
-                                  100,
-                              ) / 100}{" "}
-                              seconds
-                            </>
-                          )}
-
-                        {ticket.resolveTime - ticket.responseTime >= 60 && (
-                          <>
-                            <ClockIcon width={16} className="text-muted" />
-                            {Math.round(
-                              ((ticket.resolveTime - ticket.responseTime) /
-                                60) *
-                                100,
-                            ) / 100}{" "}
-                            minutes
-                          </>
-                        )}
-                      </div>
+                    {ticket.assignees.length === 0 && (
+                      <p className="text-muted">No assignees</p>
                     )}
-                  {ticket.resolveTime !== 0 && ticket.status == 2 && (
-                    <div className="flex items-center gap-2">
-                      <CheckIcon width={16} className="text-muted" />
-                      <p className="text-muted">
-                        {ticket.resolveTime < 60 && (
-                          <>
-                            {Math.round(ticket.resolveTime * 100) / 100} seconds
-                          </>
-                        )}
-                        {ticket.resolveTime >= 60 && (
-                          <>
-                            {Math.round((ticket.resolveTime / 60) * 100) / 100}{" "}
-                            minutes
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                  <div className="flex gap-2 items-center">
+                    {isHelper &&
+                      ticket.program.managed &&
+                      ticket.status !== 2 && (
+                        <Dropdown>
+                          <Button
+                            isIconOnly
+                            isPending={assigning}
+                            variant="secondary"
+                            aria-label="Assign helper"
+                          >
+                            <UserPlusIcon />
+                          </Button>
+                          <Dropdown.Popover>
+                            <Dropdown.Menu>
+                              {(programInfo?.assignedUsers ?? []).filter(
+                                (u) =>
+                                  !ticket.assignees.some((a) => a.id === u.id),
+                              ).length === 0 && (
+                                <Dropdown.Item isDisabled key="none">
+                                  No other helpers
+                                </Dropdown.Item>
+                              )}
+                              {(programInfo?.assignedUsers ?? [])
+                                .filter(
+                                  (u) =>
+                                    !ticket.assignees.some(
+                                      (a) => a.id === u.id,
+                                    ),
+                                )
+                                .map((u) => (
+                                  <Dropdown.Item
+                                    key={u.id}
+                                    onClick={() => handleAssign(u.id)}
+                                  >
+                                    {u.username}
+                                  </Dropdown.Item>
+                                ))}
+                            </Dropdown.Menu>
+                          </Dropdown.Popover>
+                        </Dropdown>
+                      )}
+                  </div>
+                  <div className="flex gap-2 items-center flex-wrap">
                     {ticket.tag.map((t) => (
                       <Chip key={t.id}>
                         {t.name}{" "}
@@ -668,95 +701,151 @@ export default function TicketUI({
                         </button>
                       </Chip>
                     ))}
-
-                    {isHelper && (
-                      <Dropdown>
-                        <Button isIconOnly variant="secondary">
-                          <TagIcon width={12} />
-                        </Button>
-                        <Dropdown.Popover>
-                          <Dropdown.Menu>
-                            {ticket.program.tags.map((t) => (
-                              <Dropdown.Item
-                                onClick={() => handleConnectTag(t.id)}
-                                key={t.id}
-                              >
-                                {t.name}
-                              </Dropdown.Item>
-                            ))}
-                          </Dropdown.Menu>
-                        </Dropdown.Popover>
-                      </Dropdown>
-                    )}
                   </div>
                 </div>
               </div>
+              <div className="flex flex-col items-end gap-1 shrink-0 text-muted">
+                <p className="text-foreground">
+                  {new Date(ticket.dateCreated).toLocaleTimeString([], {
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </p>
+                {ticket.responseTime !== 0 && ticket.status > 0 && (
+                  <div className="flex items-center gap-2">
+                    <ReplyIcon width={16} />
+                    <p>
+                      {ticket.responseTime < 60 && (
+                        <>
+                          {Math.round(ticket.responseTime * 100) / 100} seconds
+                        </>
+                      )}
+                      {ticket.responseTime >= 60 && (
+                        <>
+                          {Math.round((ticket.responseTime / 60) * 100) / 100}{" "}
+                          minutes
+                        </>
+                      )}
+                    </p>
+                  </div>
+                )}
+                {ticket.resolveTime !== 0 &&
+                  ticket.responseTime !== 0 &&
+                  ticket.status == 2 && (
+                    <div className="flex items-center gap-2">
+                      <ClockIcon width={16} />
+                      <p>
+                        {ticket.resolveTime > ticket.responseTime &&
+                          ticket.resolveTime - ticket.responseTime < 60 && (
+                            <>
+                              {Math.round(
+                                (ticket.resolveTime - ticket.responseTime) *
+                                  100,
+                              ) / 100}{" "}
+                              seconds
+                            </>
+                          )}
+                        {ticket.resolveTime - ticket.responseTime >= 60 && (
+                          <>
+                            {Math.round(
+                              ((ticket.resolveTime - ticket.responseTime) /
+                                60) *
+                                100,
+                            ) / 100}{" "}
+                            minutes
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  )}
+                {ticket.resolveTime !== 0 && ticket.status == 2 && (
+                  <div className="flex items-center gap-2">
+                    <CheckIcon width={16} />
+                    <p>
+                      {ticket.resolveTime < 60 && (
+                        <>
+                          {Math.round(ticket.resolveTime * 100) / 100} seconds
+                        </>
+                      )}
+                      {ticket.resolveTime >= 60 && (
+                        <>
+                          {Math.round((ticket.resolveTime / 60) * 100) / 100}{" "}
+                          minutes
+                        </>
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="flex gap-2 items-center">
-              {isAdmin && (
-                <>
-                  <Button onClick={handleTicketDelete} variant="secondary">
-                    <TrashIcon />
-                  </Button>
+            <div className="flex gap-2 items-center flex-wrap">
+              {ticket.program.allowResolver && ticket.status !== 2 && (
+                <ButtonGroup>
                   <Button
-                    onClick={handleReindex}
-                    isPending={reindexing}
-                    variant="secondary"
+                    onClick={handleResolve}
+                    isPending={resolving}
+                    variant="primary"
                   >
-                    {reindexing ? (
+                    {resolving ? (
                       <>
-                        <Spinner color="current" />
+                        <Spinner color="current" /> Resolving...
                       </>
                     ) : (
                       <>
-                        <RefreshCwIcon />
+                        <CheckIcon />
+                        Resolve
                       </>
                     )}
                   </Button>
-                </>
+                  {ticket.program.managed && (
+                    <Dropdown>
+                      <Button
+                        isIconOnly
+                        variant="primary"
+                        aria-label="Resolve with macro"
+                      >
+                        <ChevronDownIcon />
+                      </Button>
+                      <Dropdown.Popover>
+                        <Dropdown.Menu>
+                          {MANAGED_PROGRAM_MACROS.filter(
+                            (m) =>
+                              m.action === "resolve" && m.macro !== "?resolve",
+                          ).map((m, i) => (
+                            <Dropdown.Item
+                              key={m.macro}
+                              onClick={() => handleMacro(i)}
+                            >
+                              {m.label}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.Menu>
+                      </Dropdown.Popover>
+                    </Dropdown>
+                  )}
+                </ButtonGroup>
               )}
-              {isHelper && ticket.program.managed && ticket.status !== 2 && (
-                <Dropdown>
-                  <Button isPending={assigning} variant="secondary">
-                    <UserIcon />
-                    Assign <ChevronDownIcon />
-                  </Button>
-                  <Dropdown.Popover>
-                    <Dropdown.Menu>
-                      {(programInfo?.assignedUsers ?? []).filter(
-                        (u) => !ticket.assignees.some((a) => a.id === u.id),
-                      ).length === 0 && (
-                        <Dropdown.Item isDisabled key="none">
-                          No other helpers
-                        </Dropdown.Item>
-                      )}
-                      {(programInfo?.assignedUsers ?? [])
-                        .filter(
-                          (u) => !ticket.assignees.some((a) => a.id === u.id),
-                        )
-                        .map((u) => (
-                          <Dropdown.Item
-                            key={u.id}
-                            onClick={() => handleAssign(u.id)}
-                          >
-                            {u.username}
-                          </Dropdown.Item>
-                        ))}
-                    </Dropdown.Menu>
-                  </Dropdown.Popover>
-                </Dropdown>
-              )}
-              <Link
-                href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
-                target="_blank"
-              >
-                <Button>
-                  Open in Slack <SquareArrowOutUpRightIcon />
+              {ticket.program.allowResolver && ticket.status === 2 && (
+                <Button
+                  onClick={handleReopen}
+                  isPending={resolving}
+                  variant="secondary"
+                >
+                  {resolving ? (
+                    <>
+                      <Spinner color="current" /> Reopening...
+                    </>
+                  ) : (
+                    <>
+                      <CircleIcon />
+                      Reopen
+                    </>
+                  )}
                 </Button>
-              </Link>
+              )}
             </div>
           </div>
-          <div className="relative flex flex-col gap-4 min-h-full">
+          <div className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
             <div className="flex flex-col gap-4 p-4 ">
               <Post
                 username={ticket.slackUser.username}
@@ -767,7 +856,23 @@ export default function TicketUI({
                 op
                 attachments={attachmentsByMessage[ticket.messageId]}
               />
-              {ticket.replies.map((r) => {
+              {timeline.map((entry) => {
+                if (entry.kind === "note") {
+                  const n = entry.n;
+                  return (
+                    <Post
+                      key={`note-${n.id}`}
+                      username={n.actor.username}
+                      message={n.message}
+                      slackId={n.actor.id}
+                      internal
+                      mine={signedInUser?.id === n.actor.id}
+                      dateCreated={n.dateCreated}
+                      programId={ticket.programId}
+                    />
+                  );
+                }
+                const r = entry.r;
                 const m = RESOLVE_MACROS.findLast((m) =>
                   r.message.includes(m.keyword),
                 );
@@ -871,6 +976,7 @@ export default function TicketUI({
                     slackId={r.slackUserId}
                     key={r.id}
                     op={ticket.slackUserId === r.slackUserId}
+                    mine={signedInUser?.id === r.slackUserId}
                     isHelper={r.slackUser.programs.some(
                       (p) => p.id === programId,
                     )}
@@ -888,183 +994,60 @@ export default function TicketUI({
                 signedInUser &&
                 allowReply &&
                 (slackAuthenticated ? (
-                  <>
-                    <div className="flex gap-4 w-full">
-                      <Avatar size="sm">
-                        <Avatar.Image
-                          src={`https://cachet.dunkirk.sh/users/${signedInUser.id}/r`}
-                          alt="Profile picture"
-                        />
-                        <Avatar.Fallback>
-                          {signedInUser.username.substring(0, 1)}
-                        </Avatar.Fallback>
-                      </Avatar>
-                      <div className="flex flex-col gap-2 w-full">
-                        <TextArea
-                          className="w-full h-32"
-                          onChange={(e) => setMessage(e.target.value)}
-                          value={message}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.shiftKey) {
-                              e.preventDefault();
-                              if (message.length > 0 && !sending) {
-                                handlePostMessage();
-                              }
+                  <div className="flex flex-col gap-2 w-full">
+                    <div className="flex gap-3 items-center">
+                      <TextArea
+                        className="w-full"
+                        rows={1}
+                        placeholder={
+                          internalNote ? "Add an internal note..." : "Reply..."
+                        }
+                        onChange={(e) => setMessage(e.target.value)}
+                        value={message}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            if (message.length > 0 && !sending) {
+                              handlePostMessage();
                             }
-                          }}
-                        />
-                        <div className="flex gap-2">
-                          <Button
-                            onClick={handlePostMessage}
-                            isPending={sending}
-                            isDisabled={message.length === 0}
-                          >
-                            {sending ? (
-                              <>
-                                <Spinner color="current" /> Sending...
-                              </>
-                            ) : (
-                              <>
-                                <SendIcon />
-                                Reply{" "}
-                              </>
-                            )}
-                          </Button>
-                          {ticket.program.allowResolver &&
-                            ticket.status !== 2 && (
-                              <ButtonGroup>
-                                <Button
-                                  onClick={handleResolve}
-                                  isPending={resolving}
-                                  variant="secondary"
-                                >
-                                  {resolving ? (
-                                    <>
-                                      <Spinner color="current" /> Resolving...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <CheckIcon />
-                                      Resolve{" "}
-                                    </>
-                                  )}
-                                </Button>
-                                {ticket.program.managed && (
-                                  <Dropdown>
-                                    <Button
-                                      isIconOnly
-                                      variant="secondary"
-                                      aria-label="Resolve with macro"
-                                    >
-                                      <ChevronDownIcon />
-                                    </Button>
-                                    <Dropdown.Popover>
-                                      <Dropdown.Menu>
-                                        {MANAGED_PROGRAM_MACROS.filter(
-                                          (m) =>
-                                            m.action === "resolve" &&
-                                            m.macro !== "?resolve",
-                                        ).map((m, i) => (
-                                          <Dropdown.Item
-                                            key={m.macro}
-                                            onClick={() => handleMacro(i)}
-                                          >
-                                            {m.label}
-                                          </Dropdown.Item>
-                                        ))}
-                                      </Dropdown.Menu>
-                                    </Dropdown.Popover>
-                                  </Dropdown>
-                                )}
-                              </ButtonGroup>
-                            )}
-                          {ticket.program.allowResolver &&
-                            ticket.status === 2 && (
-                              <Button
-                                onClick={handleReopen}
-                                isPending={resolving}
-                                variant="secondary"
-                              >
-                                {resolving ? (
-                                  <>
-                                    <Spinner color="current" /> Reopening...
-                                  </>
-                                ) : (
-                                  <>
-                                    <CircleIcon />
-                                    Reopen{" "}
-                                  </>
-                                )}
-                              </Button>
-                            )}
-                        </div>
-
-                        <Switch isSelected={ctx} onChange={setCtx}>
-                          <Switch.Content>
-                            <Switch.Control>
-                              <Switch.Thumb />
-                            </Switch.Control>
-                            Enable attribution in message
-                          </Switch.Content>
-                        </Switch>
-                      </div>
+                          }
+                        }}
+                      />
+                      <Button
+                        onClick={handlePostMessage}
+                        isPending={sending}
+                        isDisabled={message.length === 0}
+                      >
+                        {sending ? (
+                          <>
+                            <Spinner color="current" />
+                            {internalNote ? "Adding..." : "Sending..."}
+                          </>
+                        ) : internalNote ? (
+                          <>
+                            <PlusIcon />
+                            Add note
+                          </>
+                        ) : (
+                          <>
+                            <SendIcon />
+                            Send
+                          </>
+                        )}
+                      </Button>
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <p className="text-lg font-bold">Internal notes</p>
-                      <p className="text-muted">Only helpers see these notes</p>
-                      {inotes.map((n) => (
-                        <Post
-                          username={n.actor.username}
-                          message={n.message}
-                          slackId={n.actor.id}
-                          key={n.id}
-                          dateCreated={n.dateCreated}
-                          programId={ticket.programId}
-                        />
-                      ))}
-                      <div className="flex gap-4 w-full">
-                        <Avatar size="sm">
-                          <Avatar.Image
-                            src={`https://cachet.dunkirk.sh/users/${signedInUser.id}/r`}
-                            alt="Profile picture"
-                          />
-                          <Avatar.Fallback>
-                            {signedInUser.username.substring(0, 1)}
-                          </Avatar.Fallback>
-                        </Avatar>
-                        <div className="flex flex-col gap-2 w-full">
-                          <TextArea
-                            className="w-full h-32"
-                            onChange={(e) => setINote(e.target.value)}
-                            value={inote}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" && !e.shiftKey) {
-                                e.preventDefault();
-                                if (inote.length > 0 && !sendingINote) {
-                                  handlePostINote();
-                                }
-                              }
-                            }}
-                          />
-                          <Button
-                            onClick={handlePostINote}
-                            isPending={sendingINote}
-                          >
-                            {sendingINote ? (
-                              <>
-                                <Spinner color="current" /> Adding...
-                              </>
-                            ) : (
-                              <>
-                                <PlusIcon />
-                                Add{" "}
-                              </>
-                            )}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </>
+                    <Checkbox
+                      isSelected={internalNote}
+                      onChange={setInternalNote}
+                    >
+                      <Checkbox.Content>
+                        <Checkbox.Control>
+                          <Checkbox.Indicator />
+                        </Checkbox.Control>
+                        Internal note
+                      </Checkbox.Content>
+                    </Checkbox>
+                  </div>
                 ) : (
                   <Alert status="warning">
                     <Alert.Indicator />
@@ -1093,6 +1076,6 @@ export default function TicketUI({
           </div>
         </>
       )}
-    </>
+    </Card>
   );
 }

@@ -304,7 +304,7 @@ function parseSlackText(
             </a>
             {channel?.programId && (
               <Link
-                href={`/programs/${channel.programId}`}
+                href={`/dashboard/programs/${channel.programId}`}
                 title="Open program home"
                 className="inline-flex items-center text-green-600 hover:text-green-700"
               >

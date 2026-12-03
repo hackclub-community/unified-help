@@ -23,7 +23,7 @@ export default function ProgramTabs() {
     <div className="flex gap-4 items-center">
       <Button
         variant="tertiary"
-        onPress={() => router.push(`/programs/${programId}`)}
+        onPress={() => router.push(`/dashboard/programs/${programId}`)}
       >
         <HomeIcon />
         Overview
@@ -31,7 +31,7 @@ export default function ProgramTabs() {
       {canEdit && (
         <Button
           variant="tertiary"
-          onPress={() => router.push(`/programs/${programId}/settings`)}
+          onPress={() => router.push(`/dashboard/programs/${programId}/settings`)}
         >
           <SettingsIcon />
           Settings

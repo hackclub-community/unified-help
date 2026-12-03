@@ -1,15 +1,12 @@
 "use server";
-import { headers } from "next/headers";
-import { auth } from "./auth";
 import { prisma } from "./prisma";
+import { getSession } from "./session";
 import { AnswerActivity } from "./types";
 import { BsTicketDetailed } from "react-icons/bs";
 import { buildScraperUrl } from "./scraper";
 
 export async function getUserAuthStatus() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id)
     return { status: "unauthenticated" };
   return { status: "authenticated" };
@@ -434,10 +431,7 @@ export async function getProgramStatistics(
   newest: Date,
 ) {
   await throwIfNoAuth();
-  const session = await auth.api.getSession({
-    // from better auth docs bc too lazy :
-    headers: await headers(), // you need to pass the headers object.
-  });
+  const session = await getSession();
 
   const ticketsResolved = await prisma.ticket.count({
     where: {
@@ -530,9 +524,7 @@ export async function getProgramStatistics(
   };
 }
 export async function getBacklogStatus(programId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id)
     throw new Error("unauthenticated");
   const resp = await fetch(buildScraperUrl(["api", "backlog", programId, "status"]), {
@@ -660,9 +652,7 @@ export async function getResolveTime(
   oldest: Date,
   newest: Date,
 ) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return false;
   }
@@ -694,9 +684,7 @@ export async function getResolveTime(
   };
 }
 export async function isOrg(programId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return false;
   }
@@ -788,9 +776,7 @@ export async function getTicket(ticketId: string) {
   return ticket;
 }
 export async function isHelper(programId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.slackId) {
     return false;
   }
@@ -827,9 +813,7 @@ export async function getINotes(ticketId: string, programId: string) {
   })
 }
 export async function isAdmin() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return false;
   }
@@ -843,9 +827,7 @@ export async function isAdmin() {
 }
 
 export async function canCreateManagedProgram() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.email) {
     return false;
   }
@@ -856,9 +838,7 @@ export async function canCreateManagedProgram() {
 }
 
 export async function isSlackAuthenticated() {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
   if (!session || !session.user || !session.user.id || !session.user.slackId) {
     return false;
   }

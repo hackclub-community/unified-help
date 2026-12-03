@@ -100,7 +100,7 @@ export default function TicketTable({
               {tickets.map((t) => (
                 <Table.Row key={t.id}>
                   <Table.Cell>
-                    <Link href={`/programs/${t.program.id}`} target="_blank">
+                    <Link href={`/dashboard/programs/${t.program.id}`} target="_blank">
                       <div className="flex items-center gap-2">
                         {t.program.logo && (
                           <Image
@@ -247,7 +247,7 @@ export default function TicketTable({
                   </Table.Cell>
                   <Table.Cell>
                     <Link
-                      href={`/programs/${t.program.id}/ticket/${t.id}`}
+                      href={`/dashboard/programs/${t.program.id}/ticket/${t.id}`}
                       target="_blank"
                     >
                       <Button variant="tertiary">

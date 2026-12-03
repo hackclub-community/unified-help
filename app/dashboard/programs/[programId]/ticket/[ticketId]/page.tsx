@@ -2,17 +2,16 @@ import TicketUI from "@/app/ui/ticket";
 import Loading from "@/app/ui/loading";
 import { cache, Suspense } from "react";
 import { Metadata } from "next";
-import { getTicket, getSlackUser, isHelper, getINotes, isSlackAuthenticated, isAdmin } from "@/app/lib/data";
+import { getSlackUser, isHelper, getINotes, isSlackAuthenticated, isAdmin } from "@/app/lib/data";
 import { getShortTitle } from "@/app/lib/tools";
+import { getTicketWithResolvers } from "@/app/lib/ticket-details";
+import { getSession } from "@/app/lib/session";
 import { notFound } from "next/navigation";
-import { auth } from "@/app/lib/auth";
-import { headers } from "next/headers";
 import { INoteWithSlackUser } from "@/app/lib/types";
 import NotLoggedIn from "@/app/ui/not-logged-in";
 
 const getTicketCached = cache(async (ticketId: string) => {
-  const ticket = await getTicket(ticketId);
-  return ticket;
+  return await getTicketWithResolvers(ticketId);
 });
 export async function generateMetadata({
   params,
@@ -42,23 +41,23 @@ export default async function ThreadUI({
 }) {
   const { ticketId, programId } = await params;
 
-  const session = await auth.api.getSession({
-    // from better auth docs bc too lazy :
-    headers: await headers(), // you need to pass the headers object.
-  });
-  let user;
+  const session = await getSession();
   if (!session) return <NotLoggedIn />;
-  if (session?.user.slackId) user = await getSlackUser(session?.user.slackId);
 
-  const ticket = await getTicketCached(ticketId);
+  const [user, ticket] = await Promise.all([
+    session.user.slackId ? getSlackUser(session.user.slackId) : null,
+    getTicketCached(ticketId),
+  ]);
   if (ticket) {
-    const helper = await isHelper(ticket.program.id);
-    const admin = await isAdmin()
+    const [helper, admin, slackAuthenticated] = await Promise.all([
+      isHelper(ticket.program.id),
+      isAdmin(),
+      isSlackAuthenticated(),
+    ]);
     let inotes: INoteWithSlackUser[] = [];
     if (helper) {
       inotes = await getINotes(ticketId, ticket.programId);
     }
-    const slackAuthenticated = await isSlackAuthenticated();
     return (
       <Suspense fallback={<Loading />}>
         <TicketUI
@@ -70,6 +69,7 @@ export default async function ThreadUI({
           allowReply={ticket.program.allowReply}
           slackAuthenticated={slackAuthenticated}
           isAdmin={admin}
+          initialTicket={JSON.parse(JSON.stringify(ticket))}
         />
       </Suspense>
     );

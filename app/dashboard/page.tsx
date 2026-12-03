@@ -33,14 +33,10 @@ export default async function DashboardPage() {
         </p>
       ) : (
         <>
-          <p>
-            You&apos;re assigned to help in {user.slackUser?.programs.length}{" "}
-            program
-            {user.slackUser?.programs.length !== 1 && "s"}.
-          </p>
+          <h2></h2>
           <div className="flex flex-row flex-wrap gap-4">
             {user.slackUser?.programs.map((p) => (
-              <Link href={`/programs/${p.id}`} key={p.id}>
+              <Link href={`/dashboard/programs/${p.id}`} key={p.id}>
                 <Card className="w-96">
                   {p.logo && (
                     <Image
@@ -67,7 +63,7 @@ export default async function DashboardPage() {
       <p>View tickets for registered programs under Unified Help.</p>
       <div className="flex flex-row flex-wrap gap-4">
         {programs.map((p) => (
-          <Link href={`/programs/${p.id}`} key={p.id}>
+          <Link href={`/dashboard/programs/${p.id}`} key={p.id}>
             <Card className="w-96">
               {p.logo && (
                 <Image src={p.logo} alt="Program logo" width={32} height={32} />

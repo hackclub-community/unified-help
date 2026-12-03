@@ -1,0 +1,509 @@
+"use client";
+
+import {
+  Avatar,
+  Badge,
+  Button,
+  EmptyState,
+  Input,
+  Label,
+  Modal,
+  Table,
+  toast,
+  Tooltip,
+  WarningIcon,
+} from "@heroui/react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CircleQuestionMarkIcon,
+  PlusIcon,
+  ShieldIcon,
+  TriangleAlertIcon,
+  UserIcon,
+  XIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { ProgramWithAssignees } from "../lib/types";
+import {
+  addAsHelper,
+  demoteHelper,
+  lookupSlackUser,
+  promoteHelper,
+  reassignPoc,
+  removeHelper,
+} from "../lib/actions";
+
+export default function PeopleUI({
+  program,
+  isAdmin,
+}: {
+  program: ProgramWithAssignees;
+  isAdmin: boolean;
+}) {
+  const [slackId, setSlackId] = useState("");
+  const isPocUser = (userId: string) => userId === program.poc?.id;
+  const isPocSlackUser = (slackId: string) =>
+    slackId === program.poc?.slackUserId;
+
+  async function handleAddUserAsHelper() {
+    let user;
+    try {
+      user = await lookupSlackUser(slackId);
+    } catch {
+      toast("There was a problem finding this Slack user", {
+        description: "Make sure the Slack user ID is correct.",
+        indicator: <TriangleAlertIcon />,
+        variant: "danger",
+      });
+      return;
+    }
+    try {
+      await addAsHelper(slackId, program.id);
+    } catch {
+      toast("There was a problem linking the Slack user to the program", {
+        indicator: <TriangleAlertIcon />,
+        variant: "danger",
+      });
+      return;
+    }
+    toast(`Added ${user?.username} as a helper`, {
+      indicator: <CheckIcon />,
+      variant: "success",
+    });
+  }
+
+  async function handlePromoteUser(id: string) {
+    await promoteHelper(id, program.id);
+    toast("Promoted helper", {
+      indicator: <CheckIcon />,
+      variant: "success",
+    });
+  }
+  async function handleDemoteUser(id: string) {
+    await demoteHelper(id, program.id);
+    toast("Demoted helper", {
+      indicator: <CheckIcon />,
+      variant: "success",
+    });
+  }
+
+  async function handleReassignPoc(userId: string) {
+    try {
+      await reassignPoc(userId, program.id);
+    } catch (e) {
+      toast("Could not reassign the PoC", {
+        description: e instanceof Error ? e.message : undefined,
+        indicator: <TriangleAlertIcon />,
+        variant: "danger",
+      });
+      return;
+    }
+    toast("Reassigned PoC", {
+      indicator: <CheckIcon />,
+      variant: "success",
+    });
+  }
+
+  async function handleRemoveHelper(id: string) {
+    await removeHelper(id, program.id);
+    toast("Removed helper", {
+      indicator: <CheckIcon />,
+      variant: "success",
+    });
+  }
+
+  return (
+    <div>
+      <Modal>
+        <Button>
+          <PlusIcon />
+          Add helper
+        </Button>
+        <Modal.Backdrop>
+          <Modal.Container>
+            <Modal.Dialog>
+              <Modal.CloseTrigger />
+              <Modal.Header>
+                <Modal.Heading>Add helper to {program.name}</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="programName">
+                    Enter the Slack ID of the user you want to add
+                  </Label>
+                  <p className="text-muted">
+                    Get this by going to #what-is-my-slack-id or go to the Slack
+                    profile, clicking on the 3 dots, and clicking &quot;Copy
+                    member ID&quot;
+                  </p>
+                  <Input
+                    type="text"
+                    id="programName"
+                    variant="secondary"
+                    value={slackId}
+                    onChange={(e) => setSlackId(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button slot="close" onClick={handleAddUserAsHelper}>
+                  <PlusIcon />
+                  Add
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
+      <Table>
+        <Table.ScrollContainer className="max-h-96">
+          <Table.Content aria-label="Assigned tickets">
+            <Table.Header className="sticky top-0 z-10 bg-surface-secondary">
+              <Table.Column isRowHeader>Username</Table.Column>
+              <Table.Column>User ID</Table.Column>
+              <Table.Column>Role</Table.Column>
+              <Table.Column>Actions</Table.Column>
+            </Table.Header>
+            <Table.Body
+              renderEmptyState={() => (
+                <EmptyState className="flex h-full w-full flex-col items-center justify-center gap-4 text-center">
+                  <CircleQuestionMarkIcon className="text-muted" />
+                  <span className="text-sm text-muted">No users found</span>
+                </EmptyState>
+              )}
+            >
+              {program.assignedUsers.map((u) => (
+                <Table.Row key={u.id}>
+                  <Table.Cell>
+                    <div className="flex gap-2 items-center">
+                      <Link
+                        href={`/profile/${u.id}/program/${program.id}`}
+                        target="_blank"
+                      >
+                        <Avatar size="sm">
+                          <Avatar.Image
+                            src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                            alt="Profile picture"
+                          />
+                          <Avatar.Fallback>
+                            {u.username.substring(0, 1)}
+                          </Avatar.Fallback>
+                        </Avatar>
+                      </Link>
+                      <Link href={`/profile/${u.id}/program/${program.id}`}>
+                        {u.username}
+                      </Link>
+                    </div>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <pre>{u.id}</pre>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <div className="flex gap-2 items-center">
+                      {u.users.length > 0 &&
+                        u.users[0].programsOrganizing.filter(
+                          (p) => p.id === program.id,
+                        ).length === 0 && (
+                          <>
+                            <UserIcon width={12} />
+                            Registered helper
+                          </>
+                        )}
+                      {u.users.length > 0 &&
+                        u.users[0].programsOrganizing.filter(
+                          (p) => p.id === program.id,
+                        ).length > 0 && (
+                          <>
+                            <ShieldIcon width={12} />
+                            Organizer
+                          </>
+                        )}
+                      {u.users.length === 0 && (
+                        <>
+                          <WarningIcon width={12} />
+                          Unregistered on Unified Help
+                        </>
+                      )}
+                    </div>
+                  </Table.Cell>
+                  <Table.Cell>
+                    <div className="flex items-center justify-end gap-2">
+                      {u.users.length > 0 &&
+                        u.users[0].programsOrganizing.filter(
+                          (p) => p.id === program.id,
+                        ).length === 0 && (
+                          <Modal>
+                            <Button variant="primary">
+                              <ChevronUpIcon /> Make organizer
+                            </Button>
+                            <Modal.Backdrop>
+                              <Modal.Container>
+                                <Modal.Dialog>
+                                  <Modal.CloseTrigger />
+                                  <Modal.Header>
+                                    <Modal.Heading>
+                                      Promote {u.username} from {program.name}{" "}
+                                      to organizer?
+                                    </Modal.Heading>
+                                  </Modal.Header>
+                                  <Modal.Body>
+                                    <div className="flex flex-row gap-2 items-center">
+                                      <Badge.Anchor>
+                                        <Avatar size="sm">
+                                          <Avatar.Image
+                                            src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                                            alt="Profile picture"
+                                          />
+                                          <Avatar.Fallback>
+                                            {u.username.substring(0, 1)}
+                                          </Avatar.Fallback>
+                                        </Avatar>
+                                        <Badge
+                                          color="default"
+                                          placement="bottom-right"
+                                          size="sm"
+                                        >
+                                          <ChevronUpIcon className="size-2.5" />
+                                        </Badge>
+                                      </Badge.Anchor>
+                                      <p>
+                                        Confirm you would like to promote{" "}
+                                        <b>{u.username}</b> to an organizer role
+                                        in <b>{program.name}</b>? They will
+                                        immediately have access to modify
+                                        program settings.
+                                      </p>
+                                    </div>
+                                  </Modal.Body>
+                                  <Modal.Footer>
+                                    <Button
+                                      slot="close"
+                                      variant="primary"
+                                      onClick={() =>
+                                        handlePromoteUser(
+                                          u.users[u.users.length - 1].id,
+                                        )
+                                      }
+                                    >
+                                      <ChevronUpIcon />
+                                      Promote
+                                    </Button>
+                                  </Modal.Footer>
+                                </Modal.Dialog>
+                              </Modal.Container>
+                            </Modal.Backdrop>
+                          </Modal>
+                        )}
+                      {u.users.length > 0 &&
+                        u.users[0].programsOrganizing.filter(
+                          (p) => p.id === program.id,
+                        ).length > 0 &&
+                        (isPocUser(u.users[u.users.length - 1].id) ? (
+                          <Tooltip delay={0}>
+                            <Tooltip.Trigger>
+                              <Button variant="danger" isDisabled>
+                                <ChevronDownIcon /> Demote
+                              </Button>
+                            </Tooltip.Trigger>
+                            <Tooltip.Content>
+                              <p>The PoC cannot be demoted from this program</p>
+                            </Tooltip.Content>
+                          </Tooltip>
+                        ) : (
+                          <Modal>
+                            <Button variant="danger">
+                              <ChevronDownIcon /> Demote
+                            </Button>
+                            <Modal.Backdrop>
+                              <Modal.Container>
+                                <Modal.Dialog>
+                                  <Modal.CloseTrigger />
+                                  <Modal.Header>
+                                    <Modal.Heading>
+                                      Demote {u.username} from {program.name}?
+                                    </Modal.Heading>
+                                  </Modal.Header>
+                                  <Modal.Body>
+                                    <div className="flex flex-row gap-2 items-center">
+                                      <Badge.Anchor>
+                                        <Avatar size="sm">
+                                          <Avatar.Image
+                                            src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                                            alt="Profile picture"
+                                          />
+                                          <Avatar.Fallback>
+                                            {u.username.substring(0, 1)}
+                                          </Avatar.Fallback>
+                                        </Avatar>
+                                        <Badge
+                                          color="danger"
+                                          placement="bottom-right"
+                                          size="sm"
+                                        >
+                                          <ChevronDownIcon className="size-2.5" />
+                                        </Badge>
+                                      </Badge.Anchor>
+                                      <p>
+                                        Confirm you would like to demote{" "}
+                                        <b>{u.username}</b> to a helper role in{" "}
+                                        <b>{program.name}</b>?
+                                      </p>
+                                    </div>
+                                  </Modal.Body>
+                                  <Modal.Footer>
+                                    <Button
+                                      slot="close"
+                                      variant="danger"
+                                      onClick={() =>
+                                        handleDemoteUser(
+                                          u.users[u.users.length - 1].id,
+                                        )
+                                      }
+                                    >
+                                      <ChevronDownIcon />
+                                      Demote
+                                    </Button>
+                                  </Modal.Footer>
+                                </Modal.Dialog>
+                              </Modal.Container>
+                            </Modal.Backdrop>
+                          </Modal>
+                        ))}
+                      {isAdmin &&
+                        program.managed &&
+                        u.users.length > 0 &&
+                        !isPocUser(u.users[u.users.length - 1].id) && (
+                          <Modal>
+                            <Button variant="secondary">
+                              <ShieldIcon /> Reassign PoC
+                            </Button>
+                            <Modal.Backdrop>
+                              <Modal.Container>
+                                <Modal.Dialog>
+                                  <Modal.CloseTrigger />
+                                  <Modal.Header>
+                                    <Modal.Heading>
+                                      Reassign PoC of {program.name} to{" "}
+                                      {u.username}?
+                                    </Modal.Heading>
+                                  </Modal.Header>
+                                  <Modal.Body>
+                                    <div className="flex flex-row gap-2 items-center">
+                                      <Avatar size="sm">
+                                        <Avatar.Image
+                                          src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                                          alt="Profile picture"
+                                        />
+                                        <Avatar.Fallback>
+                                          {u.username.substring(0, 1)}
+                                        </Avatar.Fallback>
+                                      </Avatar>
+                                      <p>
+                                        <b>{u.username}</b> will become the PoC
+                                        of <b>{program.name}</b> and an
+                                        organizer. The current PoC will keep
+                                        their organizer role.
+                                      </p>
+                                    </div>
+                                  </Modal.Body>
+                                  <Modal.Footer>
+                                    <Button
+                                      slot="close"
+                                      variant="primary"
+                                      onClick={() =>
+                                        handleReassignPoc(
+                                          u.users[u.users.length - 1].id,
+                                        )
+                                      }
+                                    >
+                                      <ShieldIcon />
+                                      Reassign
+                                    </Button>
+                                  </Modal.Footer>
+                                </Modal.Dialog>
+                              </Modal.Container>
+                            </Modal.Backdrop>
+                          </Modal>
+                        )}
+                      {isPocSlackUser(u.id) ? (
+                        <Tooltip delay={0}>
+                          <Tooltip.Trigger>
+                            <Button variant="danger" isDisabled>
+                              <XIcon /> Remove
+                            </Button>
+                          </Tooltip.Trigger>
+                          <Tooltip.Content>
+                            <p>The PoC cannot be removed from this program</p>
+                          </Tooltip.Content>
+                        </Tooltip>
+                      ) : (
+                        <Modal>
+                          <Button variant="danger">
+                            <XIcon /> Remove
+                          </Button>
+                          <Modal.Backdrop>
+                            <Modal.Container>
+                              <Modal.Dialog>
+                                <Modal.CloseTrigger />
+                                <Modal.Header>
+                                  <Modal.Heading>
+                                    Remove {u.username} from {program.name}?
+                                  </Modal.Heading>
+                                </Modal.Header>
+                                <Modal.Body>
+                                  <div className="flex flex-row gap-2 items-center">
+                                    <Badge.Anchor>
+                                      <Avatar size="sm">
+                                        <Avatar.Image
+                                          src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                                          alt="Profile picture"
+                                        />
+                                        <Avatar.Fallback>
+                                          {u.username.substring(0, 1)}
+                                        </Avatar.Fallback>
+                                      </Avatar>
+                                      <Badge
+                                        color="danger"
+                                        placement="bottom-right"
+                                        size="sm"
+                                      >
+                                        <XIcon className="size-2.5" />
+                                      </Badge>
+                                    </Badge.Anchor>
+                                    <p>
+                                      Confirm you would like to remove{" "}
+                                      <b>{u.username}</b> from helping in{" "}
+                                      <b>{program.name}</b>?
+                                    </p>
+                                  </div>
+                                </Modal.Body>
+                                <Modal.Footer>
+                                  <Button
+                                    slot="close"
+                                    variant="danger"
+                                    onClick={() => handleRemoveHelper(u.id)}
+                                  >
+                                    <XIcon />
+                                    Remove
+                                  </Button>
+                                </Modal.Footer>
+                              </Modal.Dialog>
+                            </Modal.Container>
+                          </Modal.Backdrop>
+                        </Modal>
+                      )}
+                    </div>
+                  </Table.Cell>
+                </Table.Row>
+              ))}
+            </Table.Body>
+          </Table.Content>
+        </Table.ScrollContainer>
+      </Table>
+    </div>
+  );
+}

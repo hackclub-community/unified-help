@@ -205,7 +205,7 @@ export async function replyAsUser(
     elements: [
       {
         type: "mrkdwn",
-        text: `<@${safeUserId}> | Sent with <https://unified.help.hackclub.com|Unified Help> | <https://unified.help.hackclub.com/programs/${safeProgramId}/ticket/${safeTicketId}|View ticket>`,
+        text: `<@${safeUserId}> | Sent with <https://unified.help.hackclub.com|Unified Help> | <https://unified.help.hackclub.com/dashboard/programs/${safeProgramId}/ticket/${safeTicketId}|View ticket>`,
       },
     ],
   };
@@ -304,7 +304,7 @@ export async function sendAssignmentDM(
     channel: channelId,
     message_ts: threadTs,
   });
-  const ticketUrl = `https://unified.help.hackclub.com/programs/${programId}/ticket/${ticketId}`;
+  const ticketUrl = `https://unified.help.hackclub.com/dashboard/programs/${programId}/ticket/${ticketId}`;
   const text = `You've been assigned to a ${programName} ticket on Unified Help.\nOpen Slack thread: ${permalink}\nOpen on Unified Help: ${ticketUrl}`;
   await web.chat.postMessage({
     channel: assigneeId,
@@ -353,7 +353,7 @@ export async function postMacroMessage(
         elements: [
           {
             type: "mrkdwn",
-            text: `<https://unified.help.hackclub.com/programs/${programId}/ticket/${ticketId}|Open with Unified Help>`,
+            text: `<https://unified.help.hackclub.com/dashboard/programs/${programId}/ticket/${ticketId}|Open with Unified Help>`,
           },
         ],
       },
@@ -414,7 +414,7 @@ export async function reopenMessage(
         elements: [
           {
             type: "mrkdwn",
-            text: `<https://unified.help.hackclub.com/programs/${programId}/ticket/${ticketId}|Open with Unified Help>`,
+            text: `<https://unified.help.hackclub.com/dashboard/programs/${programId}/ticket/${ticketId}|Open with Unified Help>`,
           },
         ],
       },

@@ -288,7 +288,7 @@ export default function ProgramUI() {
         <div className="flex flex-row gap-2">
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Open tickets</p>
+              <p className="text-muted">Open tickets</p>
               <StatNumber loading={statsLoading}>{stats?.open ?? 0}</StatNumber>
               <CircleDashedIcon
                 width={64}
@@ -298,7 +298,7 @@ export default function ProgramUI() {
           </Card>
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Assigned tickets</p>
+              <p className="text-muted">Assigned tickets</p>
               <StatNumber loading={statsLoading}>
                 {stats?.assigned ?? 0}
               </StatNumber>

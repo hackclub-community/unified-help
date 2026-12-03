@@ -147,7 +147,7 @@ export async function startBacklog(
   if (!resp.ok) {
     throw new Error("Could not start backlog job");
   }
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 
 export async function stopBacklog(programId: string) {
@@ -172,7 +172,7 @@ export async function stopBacklog(programId: string) {
   if (!resp.ok) {
     throw new Error("Could not stop backlog job");
   }
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 
 export async function addAsHelper(
@@ -197,7 +197,7 @@ export async function addAsHelper(
     },
   });
   if (revalidate) {
-    revalidatePath(`/programs/${programId}/settings`);
+    revalidatePath(`/dashboard/programs/${programId}/settings`);
   }
 }
 
@@ -227,7 +227,7 @@ export async function removeHelper(slackId: string, programId: string) {
       },
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 
 export async function saveUserGroup(groupId: string, programId: string) {
@@ -243,7 +243,7 @@ export async function saveUserGroup(groupId: string, programId: string) {
     },
   });
   indexUsersFromUserGroup(groupId, programId); // not async on purpose :p
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function saveHelperChannelId(
   channelId: string,
@@ -261,7 +261,7 @@ export async function saveHelperChannelId(
     },
   });
   indexUsersFromChannel(channelId, programId); // not async on purpose :p
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function updateInfo(
   programId: string,
@@ -312,7 +312,7 @@ export async function updateInfo(
       ...(admin && { claimed, nPlus }),
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
   return validatedLogo;
 }
 export async function createProgram(
@@ -361,7 +361,7 @@ export async function createProgram(
       ...(admin && { claimed }),
     },
   });
-  redirect(`/programs/${program.id}`);
+  redirect(`/dashboard/programs/${program.id}`);
 }
 export async function createManagedProgram(
   name: string,
@@ -418,7 +418,7 @@ export async function createManagedProgram(
     },
   });
   await saveHelperChannelId(orgChannelId, program.id);
-  redirect(`/programs/${program.id}/settings`);
+  redirect(`/dashboard/programs/${program.id}/settings`);
 }
 export async function indexUsersFromUserGroup(
   groupId: string,
@@ -446,7 +446,7 @@ export async function indexUsersFromUserGroup(
   if (!resp.ok) {
     throw new Error("Could not start user indexing");
   }
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 
 export async function indexUsersFromChannel(
@@ -475,7 +475,7 @@ export async function indexUsersFromChannel(
   if (!resp.ok) {
     throw new Error("Could not start user indexing");
   }
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 
 export async function promoteHelper(userId: string, programId: string) {
@@ -494,7 +494,7 @@ export async function promoteHelper(userId: string, programId: string) {
       },
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function demoteHelper(userId: string, programId: string) {
   await throwIfNoAuth();
@@ -524,7 +524,7 @@ export async function demoteHelper(userId: string, programId: string) {
       },
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function reassignPoc(userId: string, programId: string) {
   await throwIfNoAuth();
@@ -564,7 +564,7 @@ export async function reassignPoc(userId: string, programId: string) {
       },
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function createTag(name: string, programId: string) {
   await throwIfNoAuth();
@@ -577,7 +577,7 @@ export async function createTag(name: string, programId: string) {
       name: name,
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function deleteTag(id: string, programId: string) {
   await throwIfNoAuth();
@@ -589,7 +589,7 @@ export async function deleteTag(id: string, programId: string) {
       id: id,
     },
   });
-  revalidatePath(`/programs/${programId}/settings`);
+  revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function connectTag(
   tagId: string,
@@ -617,7 +617,7 @@ export async function connectTag(
       },
     },
   });
-  revalidatePath(`/programs/${t.programId}/ticket/${t.id}`);
+  revalidatePath(`/dashboard/programs/${t.programId}/ticket/${t.id}`);
 }
 export async function disconnectTag(
   tagId: string,
@@ -645,7 +645,7 @@ export async function disconnectTag(
       },
     },
   });
-  revalidatePath(`/programs/${t.programId}/ticket/${t.id}`);
+  revalidatePath(`/dashboard/programs/${t.programId}/ticket/${t.id}`);
 }
 export async function assignTicketToHelper(
   ticketId: string,
@@ -712,7 +712,7 @@ export async function assignTicketToHelper(
     }
   }
 
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function unassignTicketUser(
   ticketId: string,
@@ -750,7 +750,7 @@ export async function unassignTicketUser(
     },
   });
 
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function reindexTicket(ticketId: string, programId: string) {
   // this was ai generated as this is an admin-only feature
@@ -792,7 +792,7 @@ export async function reindexTicket(ticketId: string, programId: string) {
     if (body && typeof body.error === "string") throw new Error(body.error);
     throw new Error("Could not reindex ticket");
   }
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function indexThread(ticketId: string, programId: string) {
   await throwIfNoAuth();
@@ -825,7 +825,7 @@ export async function indexThread(ticketId: string, programId: string) {
     if (body && typeof body.error === "string") throw new Error(body.error);
     throw new Error("Could not index thread");
   }
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function replyToTicket(
   ticketId: string,
@@ -991,7 +991,7 @@ export async function replyToTicket(
       },
     });
   }
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function resolveTicket(ticketId: string) {
   await throwIfNoAuth();
@@ -1074,7 +1074,7 @@ export async function resolveTicket(ticketId: string) {
     ticket.programId,
   );
 
-  revalidatePath(`/programs/${ticket.programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${ticket.programId}/ticket/${ticketId}`);
 }
 
 export async function resolveTicketWithMacro(
@@ -1099,7 +1099,7 @@ export async function resolveTicketWithMacro(
       "x-api-key": process.env["SCRAPER_API_KEY"]!,
     },
   });
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 
 export async function reopenTicket(ticketId: string) {
@@ -1183,7 +1183,7 @@ export async function reopenTicket(ticketId: string) {
     ticket.programId,
   );
 
-  revalidatePath(`/programs/${ticket.programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${ticket.programId}/ticket/${ticketId}`);
 }
 
 export async function postINote(
@@ -1214,7 +1214,7 @@ export async function postINote(
       message: message,
     },
   });
-  revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
+  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function deleteProgram(programId: string) {
   await throwIfNoAuth();
@@ -1277,5 +1277,5 @@ export async function deleteTicket(ticketId: string) {
       id: ticketId,
     },
   });
-  redirect(`/programs/${ticket.programId}`);
+  redirect(`/dashboard/programs/${ticket.programId}`);
 }

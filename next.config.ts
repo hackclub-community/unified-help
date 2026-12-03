@@ -7,6 +7,15 @@ const nextConfig: NextConfig = {
       new URL("https://slack-files.com/**"),
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/programs/:path*",
+        destination: "/dashboard/programs/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

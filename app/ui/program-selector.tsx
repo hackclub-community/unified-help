@@ -30,7 +30,7 @@ export default function ProgramSelector() {
 
   function handleSelectProgram(key: Key | null) {
     if (!key) return;
-    router.push(`/programs/${key}`);
+    router.push(`/dashboard/programs/${key}`);
   }
   return (
     <ComboBox
