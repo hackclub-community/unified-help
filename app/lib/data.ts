@@ -17,6 +17,10 @@ export async function throwIfNoAuth() {
     throw new Error("unauthenticated");
   }
 }
+// "all" is the cross-program view, so it applies no program filter
+function scopeProgramId(programId: string) {
+  return programId === "all" ? undefined : programId;
+}
 
 export async function getSlackUser(id: string) {
   await throwIfNoAuth();
@@ -341,7 +345,7 @@ export async function getProgramReplyActivity(
   await throwIfNoAuth();
   const replies = await prisma.reply.findMany({
     where: {
-      ticket: { programId },
+      ticket: { programId: scopeProgramId(programId) },
       dateCreated: { gte: oldest, lte: newest },
     },
     select: { dateCreated: true, ticketId: true },
@@ -432,10 +436,11 @@ export async function getProgramStatistics(
 ) {
   await throwIfNoAuth();
   const session = await getSession();
+  const programId = scopeProgramId(id);
 
   const ticketsResolved = await prisma.ticket.count({
     where: {
-      programId: id,
+      programId,
       status: 2,
       dateCreated: {
         gte: oldest,
@@ -445,7 +450,7 @@ export async function getProgramStatistics(
   });
   const ticketsAssigned = await prisma.ticket.count({
     where: {
-      programId: id,
+      programId,
       status: 1,
       dateCreated: {
         gte: oldest,
@@ -455,7 +460,7 @@ export async function getProgramStatistics(
   });
   const ticketsOpen = await prisma.ticket.count({
     where: {
-      programId: id,
+      programId,
       status: 0,
       dateCreated: {
         gte: oldest,
@@ -467,7 +472,7 @@ export async function getProgramStatistics(
   if (session?.user.slackId) {
     ticketsAssignedToMe = await prisma.ticket.count({
       where: {
-        programId: id,
+        programId,
         status: 1,
         assignees: {
           some: {
@@ -483,7 +488,7 @@ export async function getProgramStatistics(
   }
   const totalTickets = await prisma.ticket.count({
     where: {
-      programId: id,
+      programId,
       dateCreated: {
         gte: oldest,
         lte: newest,
@@ -494,7 +499,7 @@ export async function getProgramStatistics(
     where: {
       programs: {
         some: {
-          id: id,
+          id: programId,
         },
       },
     },
@@ -503,7 +508,7 @@ export async function getProgramStatistics(
         select: {
           assignedTickets: {
             where: {
-              programId: id,
+              programId,
               dateCreated: {
                 gte: oldest,
                 lte: newest,
@@ -545,12 +550,13 @@ export async function getResolvedTicketsCount(
   newest: Date,
 ) {
   await throwIfNoAuth();
+  const scope = scopeProgramId(programId);
   const users = await prisma.slackUser.findMany({
     // this was made with help from claude
     where: {
       programs: {
         some: {
-          id: programId,
+          id: scope,
         },
       },
     },
@@ -563,12 +569,12 @@ export async function getResolvedTicketsCount(
         select: {
           programs: {
             where: {
-              id: programId,
+              id: scope,
             },
           },
           createdTickets: {
             where: {
-              programId: programId,
+              programId: scope,
               dateCreated: {
                 gte: oldest,
                 lte: newest,
@@ -580,7 +586,7 @@ export async function getResolvedTicketsCount(
       },
       assignedTickets: {
         where: {
-          programId: programId,
+          programId: scope,
           dateCreated: {
             gte: oldest,
             lte: newest,
@@ -590,7 +596,7 @@ export async function getResolvedTicketsCount(
       },
       resolvedTickets: {
         where: {
-          programId: programId,
+          programId: scope,
           dateCreated: {
             gte: oldest,
             lte: newest,
@@ -628,7 +634,7 @@ export async function getHangTime(
   await throwIfNoAuth();
   const tickets = await prisma.ticket.findMany({
     where: {
-      programId: programId,
+      programId: scopeProgramId(programId),
       responseTime: {
         not: 0,
       },
@@ -658,7 +664,7 @@ export async function getResolveTime(
   }
   const tickets = await prisma.ticket.findMany({
     where: {
-      programId: programId,
+      programId: scopeProgramId(programId),
       resolveTime: {
         not: 0,
       },

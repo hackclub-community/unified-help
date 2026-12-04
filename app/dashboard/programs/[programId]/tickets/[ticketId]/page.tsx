@@ -37,9 +37,9 @@ export async function generateMetadata({
 export default async function ThreadUI({
   params,
 }: {
-  params: Promise<{ ticketId: string; programId: string }>;
+  params: Promise<{ ticketId: string }>;
 }) {
-  const { ticketId, programId } = await params;
+  const { ticketId } = await params;
 
   const session = await getSession();
   if (!session) return <NotLoggedIn />;
@@ -62,7 +62,7 @@ export default async function ThreadUI({
       <Suspense fallback={<Loading />}>
         <TicketUI
           id={ticketId}
-          programId={programId}
+          programId={ticket.programId}
           isHelper={helper}
           signedInUser={user}
           inotes={inotes}

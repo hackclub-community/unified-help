@@ -17,7 +17,9 @@ export default function RootLayout({
     error: programError,
     isLoading: programIsLoading,
   } = useSWR<ProgramWithAssignees>(
-    params.programId ? `/api/programs/${params.programId}/info` : null,
+    params.programId && params.programId !== "all"
+      ? `/api/programs/${params.programId}/info`
+      : null,
     fetcher,
   );
   return (

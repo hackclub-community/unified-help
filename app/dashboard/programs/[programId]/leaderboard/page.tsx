@@ -16,5 +16,5 @@ export default async function Leaderboard({
   const program = await getProgram(programId);
 
   if (!program) notFound();
-  return <ProgramLeaderboard />
+  return <ProgramLeaderboard programId={programId} />
 }

@@ -13,7 +13,6 @@ import AnswerBarChart from "./answer-bar-chart";
 import AnswerLineChart from "./answer-line-chart";
 import useSWR from "swr";
 import { fetcher } from "../lib/swr";
-import { useParams } from "next/navigation";
 import {
   Alert,
   Button,
@@ -32,6 +31,7 @@ import {
   CircleIcon,
   ClockCheckIcon,
   ClockIcon,
+  GlobeIcon,
   SquareArrowOutUpRightIcon,
   TicketIcon,
   UserCheckIcon,
@@ -67,8 +67,8 @@ const StatNumber = ({
     <p className="font-bold text-3xl">{children}</p>
   );
 
-export default function ProgramUI() {
-  const { programId } = useParams<{ programId: string }>();
+export default function ProgramUI({ programId }: { programId: string }) {
+  const isAll = programId === "all";
   const [dateRange, setDateRange] = useState<{
     start: DateValue;
     end: DateValue;
@@ -92,7 +92,7 @@ export default function ProgramUI() {
     error: infoError,
     isLoading: infoIsLoading,
   } = useSWR<ProgramWithAssignees, RouteError>(
-    programId && `/api/programs/${programId}/info`,
+    programId && !isAll && `/api/programs/${programId}/info`,
     fetcher,
   );
 
@@ -150,6 +150,17 @@ export default function ProgramUI() {
   return (
     <div className="flex flex-col p-4 gap-6 w-full min-h-full">
       <div className="flex items-center justify-between">
+        {isAll && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-3">
+              <GlobeIcon width={32} />
+              <p className="text-xl font-bold">All programs</p>
+            </div>
+            <p className="text-muted">
+              Tickets and stats across every program on Unified Help
+            </p>
+          </div>
+        )}
         {headerLoading && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3">

@@ -23,6 +23,11 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProgramPage() {
-  return <ProgramUI />;
+export default async function ProgramPage({
+  params,
+}: {
+  params: Promise<{ programId: string }>;
+}) {
+  const { programId } = await params;
+  return <ProgramUI programId={programId} />;
 }

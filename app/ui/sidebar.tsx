@@ -70,7 +70,9 @@ export default function Sidebar({
     max: 400,
     panelRef: asideRef,
   });
-  const inboxHref = `/dashboard/programs/${programId}`;
+  const isAll = programId === "all";
+  const scopeId = programId ?? "all";
+  const inboxHref = `/dashboard/programs/${scopeId}`;
   const direction = programId ? 1 : -1;
 
   const navItems = [
@@ -81,7 +83,7 @@ export default function Sidebar({
     },
     {
       label: "Inbox",
-      href: `/dashboard/programs/${programId}/tickets`,
+      href: `/dashboard/programs/${scopeId}/tickets`,
       icon: <InboxIcon size={16} />,
       count: tabCounts?.counts.mine,
     },
@@ -94,7 +96,7 @@ export default function Sidebar({
     },
     {
       label: "Leaderboard",
-      href: `/dashboard/programs/${programId}/leaderboard`,
+      href: `/dashboard/programs/${scopeId}/leaderboard`,
       icon: <PodiumIcon size={16} />,
     },
     {
@@ -103,7 +105,7 @@ export default function Sidebar({
       icon: <SettingsIcon size={16} />,
       programOnly: true,
     },
-  ].filter((item) => !item.programOnly || programId);
+  ].filter((item) => !item.programOnly || (programId && !isAll));
 
   return (
     <>
@@ -152,7 +154,7 @@ export default function Sidebar({
                   className="min-w-0 flex-1"
                   selectedKey={programId ?? "all"}
                   onSelectionChange={(key) => {
-                    if (key === "all") router.push("/dashboard");
+                    if (key === "all") router.push("/dashboard/programs/all");
                     else if (key !== null)
                       router.push(`/dashboard/programs/${key}`);
                   }}
@@ -193,7 +195,11 @@ export default function Sidebar({
                   <SearchField.SearchIcon />
                   <SearchField.Input
               placeholder={
-                programId ? `Search ${programName}` : "Search across Hack Club"
+                isAll
+                  ? "Search all programs"
+                  : programId
+                    ? `Search ${programName}`
+                    : "Search across Hack Club"
               }
             />
                   <SearchField.ClearButton />
