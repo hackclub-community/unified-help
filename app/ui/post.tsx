@@ -46,8 +46,8 @@ export default function Post({
     <div
       className={`flex min-w-0 max-w-full flex-col gap-2 break-words rounded-3xl px-4 py-3 transition-opacity ${
         alignRight
-          ? "bg-accent text-accent-foreground"
-          : "bg-default text-default-foreground"
+          ? (internal ? "bg-accent-soft text-accent-soft-foreground" : "bg-accent text-accent-foreground")
+          : (internal ? "bg-default-soft text-default-soft-foreground" : "bg-default text-default-foreground")
       } ${internal ? "border-2 border-dashed border-muted" : ""} ${pending ? "opacity-70" : ""}`}
     >
       <SlackMessage text={message} />

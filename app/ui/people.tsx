@@ -8,6 +8,7 @@ import {
   Input,
   Label,
   Modal,
+  Skeleton,
   Table,
   toast,
   Tooltip,
@@ -515,6 +516,50 @@ export default function PeopleUI({
             </Table.Content>
           </Table.ScrollContainer>
         </Table>
+      </div>
+    </div>
+  );
+}
+
+export function PeopleSkeleton() {
+  return (
+    <div className="flex gap-2 flex-col flex-1 min-h-0 overflow-y-auto">
+      <div className="flex justify-between bg-background sticky z-50 top-0 p-4">
+        <div className="flex gap-4 items-center">
+          <Skeleton className="size-8 rounded-md" />
+          <Skeleton className="h-7 w-32 rounded-md" />
+        </div>
+        <Skeleton className="h-10 w-32 rounded-md" />
+      </div>
+      <div className="p-4">
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
+            <Skeleton className="h-4 w-24 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
+            <Skeleton className="h-4 w-12 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
+          </div>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
+            >
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-8 rounded-full shrink-0" />
+                <Skeleton className="h-4 w-32 rounded-md" />
+              </div>
+              <Skeleton className="h-4 w-28 rounded-md" />
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-3 rounded-full shrink-0" />
+                <Skeleton className="h-4 w-24 rounded-md" />
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <Skeleton className="h-8 w-24 rounded-md" />
+                <Skeleton className="h-8 w-20 rounded-md" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

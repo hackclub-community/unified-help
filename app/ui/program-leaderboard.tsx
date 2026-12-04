@@ -18,7 +18,6 @@ import { useDebounce } from "use-debounce";
 import { ITEMS_PER_PAGE } from "../lib/constants";
 import { PodiumIcon } from "lucide-react";
 import { DateValue, getLocalTimeZone, today } from "@internationalized/date";
-import Loading from "./loading";
 
 export default function ProgramLeaderboard({
   programId,
@@ -97,6 +96,10 @@ export default function ProgramLeaderboard({
   function handleSetUserSortDescriptor(newSortDescriptor: SortDescriptor) {
     setUserSortDescriptor(newSortDescriptor);
     setUsersPage(1);
+  }
+
+  if ((!users || usersIsLoading) && !usersError) {
+    return <ProgramLeaderboardSkeleton isAll={isAll} />;
   }
 
   return (
@@ -205,7 +208,6 @@ export default function ProgramLeaderboard({
             </Pagination.Content>
           </Pagination>
         )}
-        {(!users || usersIsLoading) && !usersError && <Loading />}
         {usersError && (
           <Alert status="danger">
             <Alert.Indicator />

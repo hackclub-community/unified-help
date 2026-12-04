@@ -32,6 +32,7 @@ import {
   LogOutIcon,
   MoonIcon,
   PodiumIcon,
+  RocketIcon,
   SettingsIcon,
   SunIcon,
   UsersRoundIcon,
@@ -121,6 +122,12 @@ export default function Sidebar({
       label: "Leaderboard",
       href: `/dashboard/programs/${scopeId}/leaderboard`,
       icon: <PodiumIcon size={16} />,
+    },
+    {
+      label: "New program",
+      href: "/dashboard/add-program",
+      icon: <RocketIcon size={16} />,
+      outsideProgramOnly: true,
     },
     {
       label: "Settings",

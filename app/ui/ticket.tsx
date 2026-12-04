@@ -200,7 +200,6 @@ export default function TicketUI({
   const {
     data: ticket,
     error: ticketError,
-    isLoading: ticketIsLoading,
     mutate,
   } = useSWR<TicketWithReplies>(`/api/ticket/${id}`, fetcher, {
     refreshInterval: REFRESH_INTERVAL,
@@ -208,6 +207,14 @@ export default function TicketUI({
     // fetch so the skeleton shows while switching
     fallbackData: initialTicket?.id === id ? initialTicket : undefined,
     // the server already rendered this ticket, so skip the mount-time refetch
+    revalidateOnMount: initialTicket?.id === id ? false : undefined,
+  });
+
+  const { data: inotesData, mutate: mutateINotes } = useSWR<
+    INoteWithSlackUser[]
+  >(isHelper ? `/api/ticket/${id}/inotes` : null, fetcher, {
+    refreshInterval: REFRESH_INTERVAL,
+    fallbackData: initialTicket?.id === id ? inotes : undefined,
     revalidateOnMount: initialTicket?.id === id ? false : undefined,
   });
 
@@ -409,6 +416,7 @@ export default function TicketUI({
         toast("This internal note has been posted.", {
           indicator: <CheckIcon />,
         });
+        await mutateINotes();
       } else {
         await replyToTicket(
           pending.ticketId,
@@ -680,7 +688,7 @@ export default function TicketUI({
           date: new Date(r.dateCreated).getTime(),
           r,
         })),
-        ...(isHelper ? inotes : []).map((n) => ({
+        ...(isHelper ? (inotesData ?? []) : []).map((n) => ({
           kind: "note" as const,
           date: new Date(n.dateCreated).getTime(),
           n,
@@ -718,7 +726,7 @@ export default function TicketUI({
           </Alert.Content>
         </Alert>
       )}
-      {!ticketIsLoading && ticket && (
+      {ticket && (
         <>
           <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
             <div className="flex justify-between gap-4">
@@ -1190,6 +1198,7 @@ export default function TicketUI({
                           }
                         }
                       }}
+                      variant="secondary"
                     />
                     <Button
                       onClick={handlePostMessage}

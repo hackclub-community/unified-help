@@ -1,5 +1,5 @@
-import Loading from "@/app/ui/loading";
+import { PeopleSkeleton } from "@/app/ui/people";
 
 export default function LoadingPage() {
-  return <Loading />;
+  return <PeopleSkeleton />;
 }
