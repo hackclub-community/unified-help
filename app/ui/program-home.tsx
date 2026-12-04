@@ -312,7 +312,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Card>
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Resolved tickets</p>
+              <p className="text-muted">Resolved tickets</p>
               <StatNumber loading={statsLoading}>
                 {stats?.resolved ?? 0}
               </StatNumber>
@@ -324,7 +324,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Card>
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Assigned to you</p>
+              <p className="text-muted">Assigned to you</p>
               <StatNumber loading={statsLoading}>
                 {stats?.assignedToMe ?? 0}
               </StatNumber>
@@ -338,7 +338,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
         <div className="flex flex-row gap-2">
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Total tickets</p>
+              <p className="text-muted">Total tickets</p>
               <StatNumber loading={statsLoading}>
                 {stats?.total ?? 0}
               </StatNumber>
@@ -350,7 +350,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Card>
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Assign time</p>
+              <p className="text-muted">Assign time</p>
               <StatNumber loading={hangTimeLoading}>
                 {hangTimeError
                   ? "N/A"
@@ -378,7 +378,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Card>
           <Card className="basis-50 grow shrink relative">
             <div className="flex flex-col gap-1">
-              <p className="text-muted uppercase">Resolve time</p>
+              <p className="text-muted">Resolve time</p>
               <StatNumber loading={resolveTimeLoading}>
                 {resolveTimeError
                   ? "N/A"

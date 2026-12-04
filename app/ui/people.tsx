@@ -117,7 +117,7 @@ export default function PeopleUI({
 
   return (
     <div className="flex gap-2 flex-col flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between bg-background sticky z-50 top-0 px-4 py-2">
+      <div className="flex justify-between bg-background sticky z-50 top-0 p-4">
         <div className="flex gap-4 items-center">
           <UserIcon width={32} />
           <p className="font-bold text-2xl">People</p>
@@ -165,7 +165,7 @@ export default function PeopleUI({
           </Modal.Backdrop>
         </Modal>
       </div>
-      <div className="px-4 py-2">
+      <div className="p-4">
         <Table>
           <Table.ScrollContainer className="h-full">
             <Table.Content aria-label="Assigned tickets">

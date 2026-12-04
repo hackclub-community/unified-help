@@ -78,7 +78,7 @@ export default function ProfileUI({
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-2 flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col gap-6 p-4 flex-1 min-h-0 overflow-y-auto">
       <div className="flex justify-between top-0">
         <div className="flex gap-4 items-center">
           <Avatar size="lg">
@@ -188,7 +188,7 @@ export default function ProfileUI({
       <div className="flex flex-row gap-2">
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Total assigned tickets</p>
+            <p className="text-muted">Total assigned tickets</p>
             <p className="font-bold text-3xl">
               {profile._count.assignedTickets}
             </p>
@@ -200,7 +200,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">In progress tickets</p>
+            <p className="text-muted">In progress tickets</p>
             <p className="font-bold text-3xl">
               {profile._count.assignedTickets - assignedAndResolvedCount}
             </p>
@@ -212,7 +212,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Resolved tickets</p>
+            <p className="text-muted">Resolved tickets</p>
             <p className="font-bold text-3xl">{assignedAndResolvedCount}</p>
             <CheckIcon
               width={64}
@@ -222,7 +222,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Resolved by user</p>
+            <p className="text-muted">Resolved by user</p>
             <p className="font-bold text-3xl">
               {profile._count.resolvedTickets}
             </p>
@@ -236,7 +236,7 @@ export default function ProfileUI({
       <div className="flex flex-row gap-2">
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Created tickets</p>
+            <p className="text-muted">Created tickets</p>
             <p className="font-bold text-3xl">
               {profile._count.createdTickets}
             </p>
@@ -248,7 +248,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Median first response time</p>
+            <p className="text-muted">Median first response time</p>
             <p className="font-bold text-3xl">
               {frtMedian ? Math.round((frtMedian / 60) * 100) / 100 : "N/A"}
             </p>
@@ -264,7 +264,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Median resolve time</p>
+            <p className="text-muted">Median resolve time</p>
             <p className="font-bold text-3xl">
               {resolveTimeMedian
                 ? Math.round((resolveTimeMedian / 60) * 100) / 100
@@ -284,7 +284,7 @@ export default function ProfileUI({
         </Card>
         <Card className="basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
-            <p className="text-muted uppercase">Total replies</p>
+            <p className="text-muted">Total replies</p>
             <p className="font-bold text-3xl">{repliesCount}</p>
             <MessageCircleIcon
               width={64}

@@ -730,47 +730,6 @@ export default function TicketUI({
                 )}
               </h2>
               <div className="flex gap-2 items-center shrink-0">
-                {ticket.program.allowResolver && ticket.status !== 2 && (
-                  <ButtonGroup>
-                    <Button onClick={handleResolve} variant="primary">
-                      <CheckIcon />
-                      Resolve
-                    </Button>
-                    {ticket.program.managed && (
-                      <Dropdown>
-                        <Button
-                          isIconOnly
-                          variant="primary"
-                          aria-label="Resolve with macro"
-                        >
-                          <ChevronDownIcon />
-                        </Button>
-                        <Dropdown.Popover>
-                          <Dropdown.Menu>
-                            {MANAGED_PROGRAM_MACROS.filter(
-                              (m) =>
-                                m.action === "resolve" &&
-                                m.macro !== "?resolve",
-                            ).map((m, i) => (
-                              <Dropdown.Item
-                                key={m.macro}
-                                onClick={() => handleMacro(i)}
-                              >
-                                {m.label}
-                              </Dropdown.Item>
-                            ))}
-                          </Dropdown.Menu>
-                        </Dropdown.Popover>
-                      </Dropdown>
-                    )}
-                  </ButtonGroup>
-                )}
-                {ticket.program.allowResolver && ticket.status === 2 && (
-                  <Button onClick={handleReopen} variant="secondary">
-                    <CircleIcon />
-                    Reopen
-                  </Button>
-                )}
                 <Link
                   href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
                   target="_blank"
@@ -779,6 +738,44 @@ export default function TicketUI({
                     <FaSlack width={16} />
                   </Button>
                 </Link>
+                {isHelper &&
+                  ticket.program.managed &&
+                  ticket.status !== 2 && (
+                    <Dropdown>
+                      <Button
+                        isIconOnly
+                        variant="ghost"
+                        aria-label="Assign helper"
+                      >
+                        <UserPlusIcon />
+                      </Button>
+                      <Dropdown.Popover>
+                        <Dropdown.Menu>
+                          {(programInfo?.assignedUsers ?? []).filter(
+                            (u) =>
+                              !ticket.assignees.some((a) => a.id === u.id),
+                          ).length === 0 && (
+                            <Dropdown.Item isDisabled key="none">
+                              No other helpers
+                            </Dropdown.Item>
+                          )}
+                          {(programInfo?.assignedUsers ?? [])
+                            .filter(
+                              (u) =>
+                                !ticket.assignees.some((a) => a.id === u.id),
+                            )
+                            .map((u) => (
+                              <Dropdown.Item
+                                key={u.id}
+                                onClick={() => handleAssign(u.id)}
+                              >
+                                {u.username}
+                              </Dropdown.Item>
+                            ))}
+                        </Dropdown.Menu>
+                      </Dropdown.Popover>
+                    </Dropdown>
+                  )}
                 {isHelper && (
                   <Dropdown>
                     <Button variant="ghost" isIconOnly>
@@ -823,6 +820,47 @@ export default function TicketUI({
                         </>
                       )}
                     </Button>
+                    {ticket.program.allowResolver && ticket.status !== 2 && (
+                      <ButtonGroup>
+                        <Button onClick={handleResolve} variant="primary">
+                          <CheckIcon />
+                          Resolve
+                        </Button>
+                        {ticket.program.managed && (
+                          <Dropdown>
+                            <Button
+                              isIconOnly
+                              variant="primary"
+                              aria-label="Resolve with macro"
+                            >
+                              <ChevronDownIcon />
+                            </Button>
+                            <Dropdown.Popover>
+                              <Dropdown.Menu>
+                                {MANAGED_PROGRAM_MACROS.filter(
+                                  (m) =>
+                                    m.action === "resolve" &&
+                                    m.macro !== "?resolve",
+                                ).map((m, i) => (
+                                  <Dropdown.Item
+                                    key={m.macro}
+                                    onClick={() => handleMacro(i)}
+                                  >
+                                    {m.label}
+                                  </Dropdown.Item>
+                                ))}
+                              </Dropdown.Menu>
+                            </Dropdown.Popover>
+                          </Dropdown>
+                        )}
+                      </ButtonGroup>
+                    )}
+                    {ticket.program.allowResolver && ticket.status === 2 && (
+                      <Button onClick={handleReopen} variant="secondary">
+                        <CircleIcon />
+                        Reopen
+                      </Button>
+                    )}
                   </>
                 )}
               </div>
@@ -893,44 +931,7 @@ export default function TicketUI({
                     </Tooltip>
                   ))}
 
-                  {isHelper &&
-                    ticket.program.managed &&
-                    ticket.status !== 2 && (
-                      <Dropdown>
-                        <Button
-                          isIconOnly
-                          variant="secondary"
-                          aria-label="Assign helper"
-                        >
-                          <UserPlusIcon />
-                        </Button>
-                        <Dropdown.Popover>
-                          <Dropdown.Menu>
-                            {(programInfo?.assignedUsers ?? []).filter(
-                              (u) =>
-                                !ticket.assignees.some((a) => a.id === u.id),
-                            ).length === 0 && (
-                              <Dropdown.Item isDisabled key="none">
-                                No other helpers
-                              </Dropdown.Item>
-                            )}
-                            {(programInfo?.assignedUsers ?? [])
-                              .filter(
-                                (u) =>
-                                  !ticket.assignees.some((a) => a.id === u.id),
-                              )
-                              .map((u) => (
-                                <Dropdown.Item
-                                  key={u.id}
-                                  onClick={() => handleAssign(u.id)}
-                                >
-                                  {u.username}
-                                </Dropdown.Item>
-                              ))}
-                          </Dropdown.Menu>
-                        </Dropdown.Popover>
-                      </Dropdown>
-                    )}
+                  
                 </div>
 
                 <div className="flex flex-col gap-2 min-w-0">

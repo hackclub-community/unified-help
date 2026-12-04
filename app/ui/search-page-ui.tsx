@@ -290,7 +290,7 @@ export default function SearchPageUI() {
           </Pagination.Content>
         </Pagination>
       )}
-      <div className="flex flex-col gap-2 px-4 py-2">
+      <div className="flex flex-col gap-2 p-4">
         {(!programTickets || programTicketsIsLoading) &&
           !programTicketsError && (
             <div className="flex justify-center items-center w-full h-full">
