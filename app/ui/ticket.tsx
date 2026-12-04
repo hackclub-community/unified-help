@@ -83,40 +83,53 @@ const PostSkeleton = ({ lines }: { lines: number }) => (
   </div>
 );
 
-// Mirrors the ticket layout (sticky header, posts, reply area) so the page
-// doesn't shift when the real ticket arrives.
-function TicketSkeleton() {
+// Mirrors the real ticket layout (header, posts, optional reply area) so the
+// page doesn't shift when the ticket arrives or when switching tickets.
+export function TicketSkeleton({ showReply }: { showReply: boolean }) {
   return (
     <>
-      <div
-        className="flex justify-between sticky top-0 bg-background p-4 z-10"
-        style={{ backgroundColor: "var(--surface-secondary)" }}
-      >
-        <div className="flex gap-4 flex-1">
-          <Skeleton className="size-10 rounded-full shrink-0" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-7 w-72 rounded-md" />
-            <div className="flex flex-row gap-4 items-center">
-              <Skeleton className="h-6 w-20 rounded-full" />
-              <div className="flex -space-x-2">
-                <Skeleton className="size-8 rounded-full" />
-                <Skeleton className="size-8 rounded-full" />
-              </div>
-              <Skeleton className="h-4 w-24 rounded-md" />
-            </div>
+      <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
+        <div className="flex justify-between gap-4">
+          <Skeleton className="h-7 w-72 max-w-full rounded-md" />
+          <div className="flex gap-2 items-center shrink-0">
+            <Skeleton className="h-9 w-24 rounded-md" />
+            <Skeleton className="size-9 rounded-md" />
+            <Skeleton className="size-9 rounded-md" />
           </div>
         </div>
-        <div className="flex gap-2 items-center">
-          <Skeleton className="h-9 w-32 rounded-md" />
+        <div className="flex justify-between gap-4">
+          <div className="flex gap-3 min-w-0">
+            <div className="flex -space-x-2">
+              <Skeleton className="size-8 rounded-full shrink-0" />
+              <Skeleton className="size-8 rounded-full shrink-0" />
+            </div>
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-4 w-24 rounded-md" />
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-16 rounded-full" />
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-1 shrink-0">
+            <Skeleton className="h-4 w-16 rounded-md" />
+          </div>
         </div>
       </div>
-      <div className="relative flex flex-col gap-4 min-h-full">
+      <div className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
         <div className="flex flex-col gap-4 p-4">
           <PostSkeleton lines={4} />
           <PostSkeleton lines={2} />
           <PostSkeleton lines={3} />
         </div>
       </div>
+      {showReply && (
+        <div className="shrink-0 p-4 border-t">
+          <div className="flex gap-3 items-center">
+            <Skeleton className="h-10 w-full rounded-md" />
+            <Skeleton className="h-10 w-20 rounded-md shrink-0" />
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -149,9 +162,11 @@ export default function TicketUI({
     mutate,
   } = useSWR<TicketWithReplies>(`/api/ticket/${id}`, fetcher, {
     refreshInterval: REFRESH_INTERVAL,
-    fallbackData: initialTicket,
+    // only the server-rendered ticket may seed the cache; other tickets must
+    // fetch so the skeleton shows while switching
+    fallbackData: initialTicket?.id === id ? initialTicket : undefined,
     // the server already rendered this ticket, so skip the mount-time refetch
-    revalidateOnMount: false,
+    revalidateOnMount: initialTicket?.id === id ? false : undefined,
   });
 
   const { data: attachmentsData } = useSWR<{
@@ -513,7 +528,11 @@ export default function TicketUI({
 
   return (
     <Card className="m-2 p-0 gap-0 overflow-hidden h-full min-h-0 flex flex-col">
-      {(ticketIsLoading || !ticket) && !ticketError && <TicketSkeleton />}
+      {!ticket && !ticketError && (
+        <TicketSkeleton
+          showReply={isHelper && !!signedInUser && allowReply}
+        />
+      )}
       {ticketError && (
         <Alert status="danger">
           <Alert.Indicator />
@@ -583,7 +602,6 @@ export default function TicketUI({
                   target="_blank"
                 >
                   <Button
-                    onClick={handleTicketDelete}
                     variant="ghost"
                     isIconOnly
                   >
@@ -639,8 +657,8 @@ export default function TicketUI({
               </div>
             </div>
             <div className="flex justify-between gap-4">
-              <div className="flex gap-3 min-w-0 items-center">
-                <div className="flex flex-row items-center justify-center -space-x-2">
+              <div className="flex gap-3 min-w-0">
+                <div className="flex flex-row -space-x-2">
                   <Tooltip delay={0}>
                     <Tooltip.Trigger>
                       <div className="relative inline-block">
@@ -768,6 +786,7 @@ export default function TicketUI({
                   </div>
                 </div>
               </div>
+              
               <div className="flex flex-col items-end gap-1 shrink-0 text-muted">
                 <p className="text-foreground">
                   {new Date(ticket.dateCreated).toLocaleTimeString([], {
@@ -775,71 +794,7 @@ export default function TicketUI({
                     minute: "2-digit",
                   })}
                 </p>
-                {ticket.responseTime !== 0 && ticket.status > 0 && (
-                  <div className="flex items-center gap-2">
-                    <ReplyIcon width={16} />
-                    <p>
-                      {ticket.responseTime < 60 && (
-                        <>
-                          {Math.round(ticket.responseTime * 100) / 100} seconds
-                        </>
-                      )}
-                      {ticket.responseTime >= 60 && (
-                        <>
-                          {Math.round((ticket.responseTime / 60) * 100) / 100}{" "}
-                          minutes
-                        </>
-                      )}
-                    </p>
-                  </div>
-                )}
-                {ticket.resolveTime !== 0 &&
-                  ticket.responseTime !== 0 &&
-                  ticket.status == 2 && (
-                    <div className="flex items-center gap-2">
-                      <ClockIcon width={16} />
-                      <p>
-                        {ticket.resolveTime > ticket.responseTime &&
-                          ticket.resolveTime - ticket.responseTime < 60 && (
-                            <>
-                              {Math.round(
-                                (ticket.resolveTime - ticket.responseTime) *
-                                  100,
-                              ) / 100}{" "}
-                              seconds
-                            </>
-                          )}
-                        {ticket.resolveTime - ticket.responseTime >= 60 && (
-                          <>
-                            {Math.round(
-                              ((ticket.resolveTime - ticket.responseTime) /
-                                60) *
-                                100,
-                            ) / 100}{" "}
-                            minutes
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  )}
-                {ticket.resolveTime !== 0 && ticket.status == 2 && (
-                  <div className="flex items-center gap-2">
-                    <CheckIcon width={16} />
-                    <p>
-                      {ticket.resolveTime < 60 && (
-                        <>
-                          {Math.round(ticket.resolveTime * 100) / 100} seconds
-                        </>
-                      )}
-                      {ticket.resolveTime >= 60 && (
-                        <>
-                          {Math.round((ticket.resolveTime / 60) * 100) / 100}{" "}
-                          minutes
-                        </>
-                      )}
-                    </p>
-                  </div>
-                )}
+                
               </div>
             </div>
           </div>

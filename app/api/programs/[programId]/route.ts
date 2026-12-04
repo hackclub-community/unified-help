@@ -1,7 +1,9 @@
 import { ITEMS_PER_PAGE } from "@/app/lib/constants";
 import { getUserAuthStatus } from "@/app/lib/data";
 import { prisma } from "@/app/lib/prisma";
+import { getSession } from "@/app/lib/session";
 import { jsonResponse } from "@/app/lib/tools";
+import { getTabWhere, parseTicketTab } from "@/app/lib/ticket-tabs";
 import { Prisma } from "@/generated/prisma/client";
 import { type NextRequest } from "next/server";
 
@@ -16,6 +18,9 @@ export async function GET(
   const { programId } = await ctx.params;
   const id = programId !== "all" ? programId : undefined;
   const params = req.nextUrl.searchParams;
+  const session = await getSession();
+  const tab = parseTicketTab(params.get("tab")) ?? "all";
+  const tabWhere = getTabWhere(tab, session?.user.slackId ?? null);
   const searchTerm = params.get("searchTerm");
   const assigneeIds = params.get("assigneeIds")?.split(",");
   const tagIds = params.get("tagIds")?.split(",");
@@ -48,14 +53,18 @@ export async function GET(
   if (searchTerm && searchTerm.length > 0) {
     filters.push({ message: { contains: searchTerm, mode: "insensitive" } });
   }
-  if (assigneeIds && assigneeIds[0].length > 0) {
-    filters.push({ assignees: { some: { id: { in: assigneeIds } } } });
+  if (tabWhere) {
+    filters.push(tabWhere);
+  } else {
+    if (assigneeIds && assigneeIds[0].length > 0) {
+      filters.push({ assignees: { some: { id: { in: assigneeIds } } } });
+    }
+    if (statuses?.length > 0) {
+      filters.push({ status: { in: statuses } });
+    }
   }
   if (tagIds && tagIds[0].length > 0) {
     filters.push({ tag: { some: { id: { in: tagIds } } } });
-  }
-  if (statuses?.length > 0) {
-    filters.push({ status: { in: statuses } });
   }
 
   const tickets = await prisma.ticket.findMany({

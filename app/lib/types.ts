@@ -1,4 +1,5 @@
 import { Prisma, SlackUser, Ticket } from "@/generated/prisma/client";
+import type { TicketTab } from "./ticket-tabs";
 
 export type SlackUserWithPrograms = Prisma.SlackUserGetPayload<{
   include: { programs: true };
@@ -95,6 +96,11 @@ export type TicketWithReplies = Omit<TicketPayload, "replies"> & {
 export type ProgramTicketsResponse = {
   tickets: TicketDetailed[];
   total: number;
+};
+
+export type TicketTabCountsResponse = {
+  counts: Record<TicketTab, number>;
+  signedInUser: { id: string; username: string } | null;
 };
 
 export type UserWithAssignedCount = Prisma.SlackUserGetPayload<{

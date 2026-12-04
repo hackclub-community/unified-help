@@ -4,24 +4,38 @@ import {
   Avatar,
   Button,
   Chip,
+  Dropdown,
+  Label,
   ListBox,
   Select,
   SearchField,
+  Switch,
+  useTheme,
 } from "@heroui/react";
 import useSWR from "swr";
 import { Program } from "@/generated/prisma/client";
 import { fetcher } from "@/app/lib/swr";
+import { REFRESH_INTERVAL } from "@/app/lib/constants";
+import { getUser } from "@/app/lib/data";
+import { authClient } from "@/app/lib/auth-client";
+import { useNotificationPermission } from "@/app/lib/use-notification-permission";
+import { TicketTabCountsResponse } from "@/app/lib/types";
 import {
   ArrowLeftIcon,
+  BellIcon,
   InboxIcon,
   LayoutDashboardIcon,
+  LogOutIcon,
+  MoonIcon,
   PodiumIcon,
   SettingsIcon,
+  SunIcon,
   UsersRoundIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
 
 export default function Sidebar({
@@ -33,7 +47,22 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { resolvedTheme, setTheme } = useTheme("dark");
+  const { permission, requestPermission } = useNotificationPermission();
+  const showEnableNotifications =
+    permission !== "granted" && permission !== "unsupported";
+  const { data: session } = authClient.useSession();
+  const { data: user } = useSWR(
+    session?.user.id ? `user-${session.user.id}` : null,
+    () => getUser(session!.user.id),
+  );
+  const isHQ = session?.user.email?.toLowerCase().endsWith("@hackclub.com");
   const { data: programs } = useSWR<Program[]>("/api/programs/list", fetcher);
+  const { data: tabCounts } = useSWR<TicketTabCountsResponse>(
+    `/api/programs/${programId ?? "all"}/tab-counts`,
+    fetcher,
+    { refreshInterval: REFRESH_INTERVAL },
+  );
   const asideRef = useRef<HTMLElement>(null);
   const { width, handleProps } = useResizableWidth({
     storageKey: "dashboard-sidebar-width",
@@ -42,18 +71,19 @@ export default function Sidebar({
     panelRef: asideRef,
   });
   const inboxHref = `/dashboard/programs/${programId}`;
+  const direction = programId ? 1 : -1;
 
   const navItems = [
     {
       label: "Dashboard",
-      href: `/dashboard/programs/${programId}`,
+      href: programId ? `/dashboard/programs/${programId}` : "/dashboard",
       icon: <LayoutDashboardIcon size={16} />,
     },
     {
       label: "Inbox",
       href: `/dashboard/programs/${programId}/ticket`,
       icon: <InboxIcon size={16} />,
-      count: 3,
+      count: tabCounts?.counts.mine,
     },
     {
       label: "People",
@@ -82,114 +112,219 @@ export default function Sidebar({
         style={width === null ? undefined : { width }}
         className="flex w-58.75 shrink-0 min-h-0 flex-col justify-between gap-2 p-2 bg-background"
       >
-        <div className="flex flex-col gap-2.5">
-          <div className="flex items-center gap-1">
-            <Button
-              isIconOnly
-              variant="secondary"
-              size="sm"
-              aria-label="Back to dashboard"
-              onPress={() => router.push("/dashboard")}
-            >
-              {programId ? (
-                <ArrowLeftIcon size={16} />
-              ) : (
-                <Image
-                  src="/assets/logo.svg"
-                  width={16}
-                  height={16}
-                  alt="Unified Help logo"
-                />
-              )}
-            </Button>
-            <Select
-              aria-label="Select program"
-              className="min-w-0 flex-1"
-              selectedKey={programId ?? "all"}
-              onSelectionChange={(key) => {
-                if (key === "all") router.push("/dashboard");
-                else if (key !== null)
-                  router.push(`/dashboard/programs/${key}`);
+        <div className="relative overflow-hidden">
+          <AnimatePresence initial={false} custom={direction} mode="popLayout">
+            <motion.div
+              key={programId ?? "all"}
+              custom={direction}
+              variants={{
+                enter: (d: number) => ({ x: d * 24, opacity: 0 }),
+                center: { x: 0, opacity: 1 },
+                exit: (d: number) => ({ x: d * -24, opacity: 0 }),
               }}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.25, ease: "easeOut" }}
+              className="flex flex-col gap-2.5"
             >
-              <Select.Trigger>
-                <Select.Value />
-                <Select.Indicator />
-              </Select.Trigger>
-              <Select.Popover>
-                <ListBox>
-                  <ListBox.Item id="all" textValue="All programs">
-                    All programs
-                    <ListBox.ItemIndicator />
-                  </ListBox.Item>
-                  {(programs ?? []).map((p) => (
-                    <ListBox.Item key={p.id} id={p.id} textValue={p.name}>
-                      <div className="flex items-center gap-2">
-                        <Avatar size="sm" className="size-4">
-                          {p.logo && <Avatar.Image src={p.logo} alt={p.name} />}
-                          <Avatar.Fallback>
-                            {p.name.substring(0, 1)}
-                          </Avatar.Fallback>
-                        </Avatar>
-                        {p.name}
-                      </div>
-                      <ListBox.ItemIndicator />
-                    </ListBox.Item>
-                  ))}
-                </ListBox>
-              </Select.Popover>
-            </Select>
-          </div>
-
-          <SearchField name="sidebar-search" fullWidth aria-label="Search">
-            <SearchField.Group>
-              <SearchField.SearchIcon />
-              <SearchField.Input placeholder="Search across Hack Club" />
-              <SearchField.ClearButton />
-            </SearchField.Group>
-          </SearchField>
-
-          <nav className="flex flex-col gap-2.5">
-            {navItems.map((item) => {
-              const isActive =
-                item.href === inboxHref
-                  ? pathname === inboxHref
-                  : pathname.startsWith(item.href);
-              return (
+              <div className="flex items-center gap-1">
                 <Button
-                  key={item.label}
-                  fullWidth
-                  variant={isActive ? "primary" : "ghost"}
-                  className={`justify-start px-4 font-medium ${isActive ? "rounded-lg" : "rounded-3xl text-muted"}`}
-                  onPress={() => router.push(item.href)}
+                  isIconOnly
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Back to dashboard"
+                  onPress={() => router.push("/dashboard")}
                 >
-                  {item.icon}
-                  <span className="flex-1 text-left">{item.label}</span>
-                  {item.count !== undefined && (
-                    <span className="font-bold">{item.count}</span>
+                  {programId ? (
+                    <ArrowLeftIcon size={16} />
+                  ) : (
+                    <Image
+                      src="/assets/logo.svg"
+                      width={16}
+                      height={16}
+                      alt="Unified Help logo"
+                    />
                   )}
                 </Button>
-              );
-            })}
-          </nav>
+                <Select
+                  aria-label="Select program"
+                  className="min-w-0 flex-1"
+                  selectedKey={programId ?? "all"}
+                  onSelectionChange={(key) => {
+                    if (key === "all") router.push("/dashboard");
+                    else if (key !== null)
+                      router.push(`/dashboard/programs/${key}`);
+                  }}
+                >
+                  <Select.Trigger>
+                    <Select.Value />
+                    <Select.Indicator />
+                  </Select.Trigger>
+                  <Select.Popover>
+                    <ListBox>
+                      <ListBox.Item id="all" textValue="All programs">
+                        All programs
+                        <ListBox.ItemIndicator />
+                      </ListBox.Item>
+                      {(programs ?? []).map((p) => (
+                        <ListBox.Item key={p.id} id={p.id} textValue={p.name}>
+                          <div className="flex items-center gap-2">
+                            <Avatar size="sm" className="size-4">
+                              {p.logo && (
+                                <Avatar.Image src={p.logo} alt={p.name} />
+                              )}
+                              <Avatar.Fallback>
+                                {p.name.substring(0, 1)}
+                              </Avatar.Fallback>
+                            </Avatar>
+                            {p.name}
+                          </div>
+                          <ListBox.ItemIndicator />
+                        </ListBox.Item>
+                      ))}
+                    </ListBox>
+                  </Select.Popover>
+                </Select>
+              </div>
+
+              <SearchField name="sidebar-search" fullWidth aria-label="Search">
+                <SearchField.Group>
+                  <SearchField.SearchIcon />
+                  <SearchField.Input
+              placeholder={
+                programId ? `Search ${programName}` : "Search across Hack Club"
+              }
+            />
+                  <SearchField.ClearButton />
+                </SearchField.Group>
+              </SearchField>
+
+              <nav className="flex flex-col gap-2.5">
+                {navItems.map((item) => {
+                  const isActive =
+                    item.href === inboxHref || item.href === "/dashboard"
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
+                  return (
+                    <Button
+                      key={item.label}
+                      fullWidth
+                      variant={isActive ? "primary" : "ghost"}
+                      className={`justify-start px-4 font-medium ${isActive ? "rounded-lg" : "rounded-3xl text-muted"}`}
+                      onPress={() => router.push(item.href)}
+                    >
+                      {item.icon}
+                      <span className="flex-1 text-left">{item.label}</span>
+                      {item.count !== undefined && (
+                        <span className="font-bold">{item.count}</span>
+                      )}
+                    </Button>
+                  );
+                })}
+              </nav>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
-        <Button
-          fullWidth
-          variant="ghost"
-          className="h-16 justify-start rounded-3xl px-4"
-        >
-          <Avatar size="sm" className="size-6">
-            <Avatar.Fallback>N</Avatar.Fallback>
-          </Avatar>
-          <div className="flex flex-col gap-0.5 text-left font-medium">
-            <p>normalperson543</p>
-            <p className="text-muted">Admin account</p>
-          </div>
-          <Chip color="danger" size="sm" variant="primary" className="ml-auto">
-            1
-          </Chip>
-        </Button>
+        {session?.user && (
+          <Dropdown>
+            <Button
+              fullWidth
+              variant="ghost"
+              className="h-16 justify-start rounded-3xl px-4"
+            >
+              <Avatar size="sm" className="size-6">
+                <Avatar.Image
+                  src={`https://cachet.dunkirk.sh/users/${user?.slackUser?.id}/r`}
+                  alt="Profile picture"
+                />
+                <Avatar.Fallback>
+                  {(user?.slackUser?.username ?? "").substring(0, 1)}
+                </Avatar.Fallback>
+              </Avatar>
+              <div className="flex flex-col gap-0.5 text-left font-medium">
+                <p>{user?.slackUser?.username ?? ""}</p>
+                <p className="text-muted">
+                  {user?.isAdmin
+                    ? "Admin account"
+                    : isHQ
+                      ? "HQ account"
+                      : "My account"}
+                </p>
+              </div>
+              <Chip
+                color="danger"
+                size="sm"
+                variant="primary"
+                className="ml-auto"
+              >
+                1
+              </Chip>
+            </Button>
+            <Dropdown.Popover placement="top start">
+              <Dropdown.Menu
+                onAction={async (key) => {
+                  if (key === "signOut") {
+                    await authClient.signOut();
+                    router.push("/");
+                    router.refresh();
+                  }
+                }}
+              >
+                <Dropdown.Item
+                  id="profile"
+                  onClick={() => router.push(`/profile/${user?.slackId}`)}
+                >
+                  <Label>
+                    <p className="text-muted">Signed in as </p>
+                    {user?.slackUser?.username ?? ""}
+                  </Label>
+                </Dropdown.Item>
+
+                <Dropdown.Item id="theme" textValue="Toggle light and dark mode">
+                  <Switch
+                    aria-label="Toggle light and dark mode"
+                    isSelected={resolvedTheme === "light"}
+                    onChange={(isLight) => setTheme(isLight ? "light" : "dark")}
+                  >
+                    {({ isSelected }) => (
+                      <Switch.Content>
+                        <Switch.Control>
+                          <Switch.Thumb>
+                            <Switch.Icon>
+                              {isSelected ? (
+                                <SunIcon size={12} />
+                              ) : (
+                                <MoonIcon size={12} />
+                              )}
+                            </Switch.Icon>
+                          </Switch.Thumb>
+                        </Switch.Control>
+                        <Label>{isSelected ? "Light mode" : "Dark mode"}</Label>
+                      </Switch.Content>
+                    )}
+                  </Switch>
+                </Dropdown.Item>
+
+                {showEnableNotifications && (
+                  <Dropdown.Item
+                    id="enableNotifications"
+                    onClick={requestPermission}
+                  >
+                    <BellIcon width={16} />
+                    <Label>Enable notifications</Label>
+                  </Dropdown.Item>
+                )}
+
+                <Dropdown.Item id="signOut">
+                  <LogOutIcon width={16} />
+                  <Label>Sign out</Label>
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
+        )}
       </aside>
       <div
         {...handleProps}

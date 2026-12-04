@@ -1,12 +1,10 @@
 import { headers } from "next/headers";
 import { auth } from "../lib/auth";
-import { getUser } from "../lib/data";
 import ProgramSelector from "./program-selector";
 import SignInButton from "./sign-in-button";
 
 import ProgramStats from "./program-stats";
 import Link from "next/link";
-import SignOutButton from "./sign-out-button";
 import ProgramTabs from "./program-tabs";
 import NavButton from "./nav-button";
 import SearchBar from "./search-bar";
@@ -24,8 +22,6 @@ export default async function Header({
     // from better auth docs bc too lazy :
     headers: await headers(), // you need to pass the headers object.
   });
-  let user;
-  if (session?.user.id) user = await getUser(session?.user.id);
   return (
     <>
       {session?.user && <NotificationsPermission />}
@@ -73,13 +69,6 @@ export default async function Header({
           <ProgramStats />
           <HelpDropdown />
           {!session?.user && <SignInButton />}
-          {session && session.user && (
-            <SignOutButton
-              username={user?.slackUser?.username ?? ""}
-              pfp={`https://cachet.dunkirk.sh/users/${user?.slackUser?.id}/r`}
-              userId={session.user.slackId!}
-            />
-          )}
         </div>
       </div>
     </>

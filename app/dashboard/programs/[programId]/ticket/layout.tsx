@@ -2,19 +2,28 @@
 
 import { fetcher } from "@/app/lib/swr";
 import { getShortTitle } from "@/app/lib/tools";
-import { ProgramTicketsResponse, ProgramWithAssignees } from "@/app/lib/types";
+import {
+  ProgramTicketsResponse,
+  ProgramWithAssignees,
+  TicketTabCountsResponse,
+} from "@/app/lib/types";
+import {
+  parseTicketTab,
+  TICKET_TABS,
+  type TicketTab,
+} from "@/app/lib/ticket-tabs";
 import {
   Alert,
   Autocomplete,
   Avatar,
   Card,
   EmptyState,
-  Input,
   Key,
   Label,
   ListBox,
   SearchField,
   Select,
+  Tabs,
   Tag,
   TagGroup,
   ToggleButton,
@@ -36,7 +45,9 @@ import {
   ChevronUpIcon,
   CircleCheckIcon,
   CircleIcon,
-  SearchIcon,
+  InboxIcon,
+  UserRoundIcon,
+  UserRoundXIcon,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ITEMS_PER_PAGE, REFRESH_INTERVAL } from "@/app/lib/constants";
@@ -52,6 +63,21 @@ const TICKET_STATUS: Record<
   1: { label: "Assigned", icon: CircleIcon, className: "text-accent" },
   2: { label: "Resolved", icon: CircleCheckIcon, className: "text-success" },
 };
+
+const TICKET_TAB_LABELS: Record<TicketTab, string> = {
+  mine: "My work",
+  unassigned: "Unassigned",
+  all: "All",
+};
+
+const TICKET_TAB_ICONS: Record<TicketTab, typeof CircleIcon> = {
+  mine: UserRoundIcon,
+  unassigned: UserRoundXIcon,
+  all: InboxIcon,
+};
+
+// the status filter value a locked tab uses (every tab except "all")
+const LOCKED_STATUS_FILTER = "0,1";
 
 const TicketRowSkeleton = () => (
   <Card className="p-4 gap-3 flex-row items-start rounded-3xl shadow-sm">
@@ -96,6 +122,10 @@ export default function RootLayout({
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState(() => searchParams.get("order") ?? "desc");
   const [sortDebounced, setSortDebounced] = useState(sort);
+  const [tab, setTab] = useState<TicketTab>(
+    () => parseTicketTab(searchParams.get("tab")) ?? "mine",
+  );
+  const isLocked = tab !== "all";
   const isFirstLoad = useRef(true);
   const previousData = useRef<ProgramTicketsResponse | null>(null);
   const router = useRouter();
@@ -131,6 +161,9 @@ export default function RootLayout({
     if (sortDebounced !== "desc") {
       newParams.set("order", sortDebounced);
     }
+    if (tab !== "mine") {
+      newParams.set("tab", tab);
+    }
 
     const queryString = newParams.toString();
     const newUrl = queryString ? `${pathname}?${queryString}` : pathname;
@@ -141,9 +174,16 @@ export default function RootLayout({
     selectedTagsDebounced,
     statusFilterDebounced,
     sortDebounced,
+    tab,
     pathname,
     router,
   ]);
+
+  const { data: tabCounts } = useSWR<TicketTabCountsResponse>(
+    `/api/programs/${params.programId}/tab-counts`,
+    fetcher,
+    { refreshInterval: REFRESH_INTERVAL },
+  );
 
   const {
     data: program,
@@ -161,7 +201,7 @@ export default function RootLayout({
     if (previousPageData && previousPageData.tickets.length < ITEMS_PER_PAGE) {
       return null;
     }
-    return `/api/programs/${params.programId}/?searchTerm=${encodeURIComponent(searchTermDebounced)}&assigneeIds=${selectedUsersDebounced.join(",")}&tagIds=${selectedTagsDebounced.join(",")}&statuses=${statusFilterDebounced}&order=${sortDebounced}&page=${pageIndex + 1}`;
+    return `/api/programs/${params.programId}/?tab=${tab}&searchTerm=${encodeURIComponent(searchTermDebounced)}&assigneeIds=${selectedUsersDebounced.join(",")}&tagIds=${selectedTagsDebounced.join(",")}&statuses=${statusFilterDebounced}&order=${sortDebounced}&page=${pageIndex + 1}`;
   };
 
   const {
@@ -293,6 +333,12 @@ export default function RootLayout({
   function handleChangeSort(newValue: string) {
     setSort(newValue);
   }
+  function handleChangeTab(newTab: TicketTab) {
+    if (newTab === tab) return;
+    // switching tabs swaps the whole list, so don't notify about its tickets as new
+    isFirstLoad.current = true;
+    setTab(newTab);
+  }
 
   return (
     <div className="flex w-full text-sm flex-1 min-h-0">
@@ -304,19 +350,55 @@ export default function RootLayout({
         style={listWidth === null ? undefined : { width: listWidth }}
         className="flex flex-col gap-2 w-1/2 min-h-0 overflow-y-auto relative"
       >
-        <div className="bg-background px-4 py-2 flex flex-col gap-1 sticky top-0 z-10">
+        <div className="@container bg-background px-4 py-2 flex flex-col gap-1 sticky top-0 z-10">
+          <Tabs
+            selectedKey={tab}
+            onSelectionChange={(key) => handleChangeTab(String(key) as TicketTab)}
+            className="w-full"
+          >
+            <Tabs.ListContainer>
+              <Tabs.List aria-label="Ticket views">
+                {TICKET_TABS.map((t) => {
+                  const TabIcon = TICKET_TAB_ICONS[t];
+                  return (
+                    <Tabs.Tab
+                      key={t}
+                      id={t}
+                      aria-label={TICKET_TAB_LABELS[t]}
+                      className="gap-2.5 px-3"
+                    >
+                      <TabIcon size={16} />
+                      <span className="flex items-center gap-2">
+                        <span className="hidden @[30rem]:inline">
+                          {TICKET_TAB_LABELS[t]}
+                        </span>
+                        <span className="font-bold text-muted tabular-nums">
+                          {tabCounts?.counts[t] ?? "–"}
+                        </span>
+                      </span>
+                      <Tabs.Indicator />
+                    </Tabs.Tab>
+                  );
+                })}
+              </Tabs.List>
+            </Tabs.ListContainer>
+          </Tabs>
           <div className="flex gap-2 items-center">
-            <SearchIcon width={16} />
-            <Input
-              type="text"
-              className="w-full"
-              placeholder="Search by name"
+            <SearchField
+              fullWidth
+              aria-label="Search by name"
               value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
+              onChange={(value) => {
+                setSearchTerm(value);
                 handleSearch();
               }}
-            />
+            >
+              <SearchField.Group>
+                <SearchField.SearchIcon />
+                <SearchField.Input placeholder="Search by name" />
+                <SearchField.ClearButton />
+              </SearchField.Group>
+            </SearchField>
             <ToggleButton isSelected={showFilters} onChange={setShowFilters}>
               {showFilters ? (
                 <ChevronUpIcon width={16} />
@@ -331,7 +413,8 @@ export default function RootLayout({
               <Autocomplete
                 placeholder="Select assignees"
                 selectionMode="multiple"
-                value={selectedUsers}
+                isDisabled={isLocked}
+                value={isLocked ? [] : selectedUsers}
                 onChange={(keys) => {
                   setSelectedUsers(keys);
                   handleSearch();
@@ -349,6 +432,11 @@ export default function RootLayout({
                       isPlaceholder: boolean;
                       state: { selectedItems: readonly { key: Key }[] };
                     }) => {
+                      if (isLocked) {
+                        return tab === "mine"
+                          ? (tabCounts?.signedInUser?.username ?? "You")
+                          : "No one";
+                      }
                       if (isPlaceholder || state.selectedItems.length === 0) {
                         return defaultChildren;
                       }
@@ -494,7 +582,8 @@ export default function RootLayout({
                       handleSearch();
                     }
                   }}
-                  value={statusFilter}
+                  value={isLocked ? LOCKED_STATUS_FILTER : statusFilter}
+                  isDisabled={isLocked}
                   className="w-1/2"
                 >
                   <Label>Status</Label>
@@ -506,6 +595,9 @@ export default function RootLayout({
                     <ListBox>
                       <ListBox.Item id="0,1,2" value="0,1,2">
                         All statuses
+                      </ListBox.Item>
+                      <ListBox.Item id="0,1" value="0,1">
+                        Open or assigned
                       </ListBox.Item>
                       <ListBox.Item id="0" value="0">
                         Open
