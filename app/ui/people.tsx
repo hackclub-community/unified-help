@@ -188,7 +188,7 @@ export default function PeopleUI({
                   <Table.Cell>
                     <div className="flex gap-2 items-center">
                       <Link
-                        href={`/profile/${u.id}/program/${program.id}`}
+                        href={`/dashboard/profile/${u.id}/program/${program.id}`}
                         target="_blank"
                       >
                         <Avatar size="sm">
@@ -201,7 +201,7 @@ export default function PeopleUI({
                           </Avatar.Fallback>
                         </Avatar>
                       </Link>
-                      <Link href={`/profile/${u.id}/program/${program.id}`}>
+                      <Link href={`/dashboard/profile/${u.id}/program/${program.id}`}>
                         {u.username}
                       </Link>
                     </div>

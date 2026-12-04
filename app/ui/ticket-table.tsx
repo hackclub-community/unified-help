@@ -152,7 +152,7 @@ export default function TicketTable({
                         <Tooltip delay={0} key={user.id}>
                           <Tooltip.Trigger>
                             <Link
-                              href={`/profile/${user.id}/program/${t.programId}`}
+                              href={`/dashboard/profile/${user.id}/program/${t.programId}`}
                             >
                               <Avatar size="sm">
                                 <Avatar.Image
@@ -176,7 +176,7 @@ export default function TicketTable({
                     {t.firstResponseUser ? (
                       <div className="flex items-center gap-2">
                         <Link
-                          href={`/profile/${t.firstResponseUser?.id}/program/${t.program?.id}`}
+                          href={`/dashboard/profile/${t.firstResponseUser?.id}/program/${t.program?.id}`}
                         >
                           <Tooltip delay={0}>
                             <Tooltip.Trigger>
@@ -214,7 +214,7 @@ export default function TicketTable({
                     {t.resolver ? (
                       <div className="flex items-center gap-2">
                         <Link
-                          href={`/profile/${t.resolver?.id}/program/${t.program?.id}`}
+                          href={`/dashboard/profile/${t.resolver?.id}/program/${t.program?.id}`}
                         >
                           <Tooltip delay={0}>
                             <Tooltip.Trigger>
@@ -247,7 +247,7 @@ export default function TicketTable({
                   </Table.Cell>
                   <Table.Cell>
                     <Link
-                      href={`/dashboard/programs/${t.program.id}/ticket/${t.id}`}
+                      href={`/dashboard/programs/${t.program.id}/tickets/${t.id}`}
                       target="_blank"
                     >
                       <Button variant="tertiary">

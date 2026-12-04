@@ -1,5 +1,4 @@
 import {
-  getAllProgramChannelIds,
   getProgram,
   isAdmin,
   isOrg,

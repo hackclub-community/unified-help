@@ -1,8 +1,8 @@
 User-Agent: *
 Allow: /
 Disallow: /dashboard/programs/*
-Disallow: /dashboard/programs/*/ticket/*
+Disallow: /dashboard/programs/*/tickets/*
 Disallow: /dashboard/add-program
-Disallow: /profile/*
-Disallow: /profile/*/program/*
+Disallow: /dashboard/profile/*
+Disallow: /dashboard/profile/*/program/*
 Disallow: /assets

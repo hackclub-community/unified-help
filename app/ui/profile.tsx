@@ -71,14 +71,14 @@ export default function ProfileUI({
     if (!key) return;
     setSelectedKey(key);
     if (key === "all") {
-      router.push(`/profile/${profile.id}`);
+      router.push(`/dashboard/profile/${profile.id}`);
       return;
     }
-    router.push(`/profile/${profile.id}/program/${key}`);
+    router.push(`/dashboard/profile/${profile.id}/program/${key}`);
   }
 
   return (
-    <div className="flex flex-col gap-6 px-36 py-4 flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col gap-6 px-4 py-2 flex-1 min-h-0 overflow-y-auto">
       <div className="flex justify-between top-0">
         <div className="flex gap-4 items-center">
           <Avatar size="lg">

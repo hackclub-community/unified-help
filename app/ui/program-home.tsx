@@ -101,15 +101,6 @@ export default function ProgramUI() {
       `/api/programs/${programId}/ticket-count/?oldest=${fStartDate}&newest=${fEndDate}`,
     fetcher,
   );
-  const {
-    data: lb,
-    error: lbError,
-    isLoading: lbIsLoading,
-  } = useSWR<SlackUserWithStats[]>(
-    programId &&
-      `/api/programs/${programId}/leaderboard/?oldest=${fStartDate}&newest=${fEndDate}`,
-    fetcher,
-  );
   const { data: hangTime, error: hangTimeError } = useSWR<HangTime>(
     programId &&
       `/api/programs/${programId}/hang-time/?oldest=${fStartDate}&newest=${fEndDate}`,
@@ -535,45 +526,7 @@ export default function ProgramUI() {
           )}
         </div>
       </Card>
-      <div className="flex flex-row gap-2">
-        {lbError && (
-          <Alert status="danger">
-            <Alert.Indicator />
-            <Alert.Content>
-              <Alert.Title>
-                There was a problem fetching this program&apos;s leaderboard
-              </Alert.Title>
-              <Alert.Description>
-                Please try again by refreshing.
-              </Alert.Description>
-            </Alert.Content>
-          </Alert>
-        )}
-        {lbIsLoading && (
-          <Card className="grow shrink">
-            <div className="flex flex-col gap-4">
-              <p className="text-lg font-bold">Leaderboard</p>
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-10 w-full rounded-md" />
-              ))}
-            </div>
-          </Card>
-        )}
-        {lb && !lbIsLoading && lb.length > 0 && (
-          <Card className="grow shrink">
-            <div className="flex flex-col gap-4">
-              <p className="text-lg font-bold">Leaderboard</p>
-
-              <UsersTable
-                users={lb.sort(
-                  (a, b) => b._count.assignedTickets - a._count.assignedTickets,
-                )}
-                programId={programId}
-              />
-            </div>
-          </Card>
-        )}
-      </div>
+      
     </div>
   );
 }

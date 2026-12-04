@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
-import { auth } from "../lib/auth";
-import LeaderboardUI from "../ui/leaderboard";
-import NotLoggedIn from "../ui/not-logged-in";
-import { getUser } from "../lib/data";
+import { auth } from "../../lib/auth";
+import LeaderboardUI from "../../ui/leaderboard";
+import NotLoggedIn from "../../ui/not-logged-in";
+import { getUser } from "../../lib/data";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {

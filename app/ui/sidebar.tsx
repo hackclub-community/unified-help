@@ -81,7 +81,7 @@ export default function Sidebar({
     },
     {
       label: "Inbox",
-      href: `/dashboard/programs/${programId}/ticket`,
+      href: `/dashboard/programs/${programId}/tickets`,
       icon: <InboxIcon size={16} />,
       count: tabCounts?.counts.mine,
     },
@@ -274,7 +274,7 @@ export default function Sidebar({
               >
                 <Dropdown.Item
                   id="profile"
-                  onClick={() => router.push(`/profile/${user?.slackId}`)}
+                  onClick={() => router.push(`/dashboard/profile/${user?.slackId}`)}
                 >
                   <Label>
                     <p className="text-muted">Signed in as </p>

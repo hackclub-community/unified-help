@@ -51,7 +51,7 @@ export default async function Header({
                   <LayoutDashboardIcon />
                   Dashboard
                 </NavButton>
-                <NavButton href="/leaderboard">
+                <NavButton href="/dashboard/profile">
                   <PodiumIcon />
                   Leaderboard
                 </NavButton>

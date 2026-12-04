@@ -39,7 +39,7 @@ export default function Post({
   pending?: boolean;
 }) {
   const alignRight = mine;
-  const profileHref = `/profile/${slackId}/program/${programId}`;
+  const profileHref = `/dashboard/profile/${slackId}/program/${programId}`;
   const date = new Date(dateCreated);
 
   const bubble = (

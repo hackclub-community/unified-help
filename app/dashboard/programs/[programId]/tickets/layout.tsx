@@ -280,7 +280,7 @@ export default function RootLayout({
               window.focus();
               n.close();
               router.push(
-                `/dashboard/programs/${messages[0].programId}/ticket/${messages[0].id}`,
+                `/dashboard/programs/${messages[0].programId}/tickets/${messages[0].id}`,
               );
             };
           } else if (messages.length > 1) {
@@ -295,7 +295,7 @@ export default function RootLayout({
               window.focus();
               n.close();
               router.push(
-                `/dashboard/programs/${messages[messages.length - 1].programId}/ticket/${messages[messages.length - 1].id}`,
+                `/dashboard/programs/${messages[messages.length - 1].programId}/tickets/${messages[messages.length - 1].id}`,
               );
             };
           }
@@ -716,7 +716,7 @@ export default function RootLayout({
               const unread = unreadReplies[ticket.id] ?? 0;
               return (
                 <Link
-                  href={`/dashboard/programs/${ticket.programId}/ticket/${ticket.id}`}
+                  href={`/dashboard/programs/${ticket.programId}/tickets/${ticket.id}`}
                   key={ticket.id}
                   scroll={false}
                   className="block rounded-3xl"

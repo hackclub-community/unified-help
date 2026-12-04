@@ -76,7 +76,7 @@ export default function UsersTable({
                   <Table.Cell>
                     <div className="flex gap-2 items-center shrink w-fit">
                       <Link
-                        href={`/profile/${u.id}${programId ? `/program/${programId}` : ""}`}
+                        href={`/dashboard/profile/${u.id}${programId ? `/program/${programId}` : ""}`}
                       >
                         <Avatar size="sm">
                           <Avatar.Image
@@ -89,7 +89,7 @@ export default function UsersTable({
                         </Avatar>
                       </Link>
                       <Link
-                        href={`/profile/${u.id}${programId ? `/program/${programId}` : ""}`}
+                        href={`/dashboard/profile/${u.id}${programId ? `/program/${programId}` : ""}`}
                       >
                         <b>{u.username}</b>
                       </Link>

@@ -456,7 +456,7 @@ export default function TicketUI({
     setLinkingSlack(true);
     await authClient.oauth2.link({
       providerId: "slack",
-      callbackURL: `/dashboard/programs/${programId}/ticket/${id}`,
+      callbackURL: `/dashboard/programs/${programId}/tickets/${id}`,
     });
   }
 
@@ -819,7 +819,7 @@ export default function TicketUI({
                     <Tooltip.Trigger>
                       <div className="relative inline-block">
                         <Link
-                          href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
+                          href={`/dashboard/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
                           target="_blank"
                         >
                           <Avatar size="sm">
@@ -843,7 +843,7 @@ export default function TicketUI({
                       <Tooltip.Trigger>
                         <div className="relative inline-block">
                           <Link
-                            href={`/profile/${user.id}/program/${ticket.programId}`}
+                            href={`/dashboard/profile/${user.id}/program/${ticket.programId}`}
                             target="_blank"
                           >
                             <Avatar size="sm">
@@ -921,7 +921,7 @@ export default function TicketUI({
                 <div className="flex flex-col gap-2 min-w-0">
                   <div className="flex flex-row gap-2 items-center flex-wrap">
                     <Link
-                      href={`/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
+                      href={`/dashboard/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
                     >
                       <p className="font-medium">{ticket.slackUser.username}</p>
                     </Link>

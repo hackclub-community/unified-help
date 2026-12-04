@@ -16,6 +16,6 @@ export default async function TicketRedirector({
   }
   console.log(ticket);
   if (ticket) {
-    redirect(`/dashboard/programs/${ticket.programId}/ticket/${ticket.id}`);
+    redirect(`/dashboard/programs/${ticket.programId}/tickets/${ticket.id}`);
   } else notFound();
 }
