@@ -234,7 +234,13 @@ export default function Sidebar({
               >
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Search tickets or users across Unified Help" />
+                  <SearchField.Input placeholder={
+                    isAll
+                      ? "Search all programs"
+                      : programId
+                        ? `Search ${programName}`
+                        : "Search across Hack Club"
+                  } />
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
