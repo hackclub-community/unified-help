@@ -23,7 +23,7 @@
     "lucide-react": "^1.21.0",
     "lunr": "^2.3.9",
     "motion": "^14.0.0",
-    "next": "16.4.6",
+    "next": "16.5.0",
     "next-nprogress-bar": "^2.4.7",
     "pg": "^8.22.0",
     "react": "19.2.4",

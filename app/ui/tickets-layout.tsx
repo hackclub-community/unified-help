@@ -410,7 +410,7 @@ export default function TicketsLayout({
         style={listWidth === null ? undefined : { width: listWidth }}
         className="flex flex-col gap-2 w-1/2 min-h-0 overflow-y-auto relative"
       >
-        <div className="@container bg-background p-4 flex flex-col gap-1 sticky top-0 z-10">
+        <div className="@container bg-background p-4 pb-2 flex flex-col gap-1 sticky top-0 z-10">
           <Tabs
             selectedKey={tab}
             onSelectionChange={(key) =>
@@ -724,7 +724,7 @@ export default function TicketsLayout({
             </Popover>
           </div>
         </div>
-        <div className="flex flex-col gap-2 p-4">
+        <div className="flex flex-col gap-2 p-4 pt-2">
           {(!ticketPages || programTicketsIsLoading) &&
             !programTicketsError &&
             [0, 1, 2, 3, 4].map((i) => <TicketRowSkeleton key={i} />)}

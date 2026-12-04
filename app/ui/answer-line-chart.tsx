@@ -11,16 +11,23 @@ import {
   YAxis,
 } from "recharts";
 import { useState } from "react";
+import { RotateCwIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 
 type ReplyPoint = { date: string; replies: number };
 
 export default function AnswerLineChart({ data }: { data: ReplyPoint[] }) {
-  const [range, setRange] = useState({ startIndex: 0, endIndex: Math.max(0, data.length - 1) });
+  const [range, setRange] = useState({
+    startIndex: 0,
+    endIndex: Math.max(0, data.length - 1),
+  });
   const visibleCount = range.endIndex - range.startIndex + 1;
 
   function zoom(factor: number) {
     if (data.length < 2) return;
-    const nextCount = Math.max(2, Math.min(data.length, Math.round(visibleCount * factor)));
+    const nextCount = Math.max(
+      2,
+      Math.min(data.length, Math.round(visibleCount * factor)),
+    );
     const center = (range.startIndex + range.endIndex) / 2;
     const startIndex = Math.max(0, Math.round(center - nextCount / 2));
     setRange({
@@ -39,18 +46,31 @@ export default function AnswerLineChart({ data }: { data: ReplyPoint[] }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-end gap-2">
-        <Button size="sm" variant="secondary" onPress={() => zoom(0.5)}>
-          Zoom in
-        </Button>
-        <Button size="sm" variant="secondary" onPress={() => zoom(2)}>
-          Zoom out
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => zoom(0.5)}
+          isIconOnly
+        >
+          <ZoomInIcon />
         </Button>
         <Button
           size="sm"
           variant="secondary"
-          onPress={() => setRange({ startIndex: 0, endIndex: Math.max(0, data.length - 1) })}
+          onPress={() => zoom(2)}
+          isIconOnly
         >
-          Reset
+          <ZoomOutIcon />
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() =>
+            setRange({ startIndex: 0, endIndex: Math.max(0, data.length - 1) })
+          }
+          isIconOnly
+        >
+          <RotateCwIcon />
         </Button>
       </div>
       <LineChart
@@ -59,14 +79,37 @@ export default function AnswerLineChart({ data }: { data: ReplyPoint[] }) {
         responsive
         margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
       >
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-        <XAxis dataKey="date" tick={{ fontSize: 12, fill: "var(--muted)" }} interval="preserveStartEnd" />
-        <YAxis allowDecimals={false} width={40} tick={{ fontSize: 12, fill: "var(--muted)" }} />
+        <CartesianGrid
+          strokeDasharray="3 3"
+          stroke="var(--border)"
+          vertical={false}
+        />
+        <XAxis
+          dataKey="date"
+          tick={{ fontSize: 12, fill: "var(--muted)" }}
+          interval="preserveStartEnd"
+        />
+        <YAxis
+          allowDecimals={false}
+          width={40}
+          tick={{ fontSize: 12, fill: "var(--muted)" }}
+        />
         <ChartTooltip
-          contentStyle={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 8 }}
+          contentStyle={{
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 8,
+          }}
           formatter={(value) => [value, "Replies"]}
         />
-        <Line dataKey="replies" type="monotone" stroke="var(--accent)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Line
+          dataKey="replies"
+          type="monotone"
+          stroke="var(--accent)"
+          strokeWidth={2}
+          dot={false}
+          isAnimationActive={false}
+        />
         <Brush
           dataKey="date"
           height={24}
@@ -76,7 +119,9 @@ export default function AnswerLineChart({ data }: { data: ReplyPoint[] }) {
           stroke="var(--accent)"
         />
       </LineChart>
-      {data.length === 0 && <p className="text-muted text-sm">No replies in this period.</p>}
+      {data.length === 0 && (
+        <p className="text-muted text-sm">No replies in this period.</p>
+      )}
     </div>
   );
 }
