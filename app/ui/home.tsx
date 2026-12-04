@@ -97,39 +97,39 @@ export default function HomeUI({
                 </Button>
               </Link>
             </div>
+            <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-3">
+                <h2 className="text-xl font-bold text-muted uppercase tracking-widest">
+                  Trusted by your favorite programs
+                </h2>
+                <p className="text-muted">
+                  Unified Help is not affiliated or endorsed with any of these
+                  programs.
+                </p>
+              </div>
+              <Marquee pauseOnHover>
+                <div className="flex flex-row gap-8">
+                  {programs.map((p) =>
+                    p.logo ? (
+                      <Image
+                        key={p.id}
+                        src={p.logo}
+                        alt="Program logo"
+                        width={32}
+                        height={32}
+                        className="grayscale"
+                      />
+                    ) : (
+                      <p key={p.id} className="text-muted">
+                        {p.name}
+                      </p>
+                    ),
+                  )}
+                </div>
+              </Marquee>
+            </div>
           </div>
           <HeroProductPreview />
-        </div>
-        <div className="p-12 flex flex-col gap-6">
-          <div className="flex flex-col gap-3">
-            <h2 className="text-xl font-bold text-muted uppercase tracking-widest">
-              Trusted by your favorite programs
-            </h2>
-            <p className="text-muted">
-              Unified Help is not affiliated or endorsed with any of these
-              programs.
-            </p>
-          </div>
-          <Marquee pauseOnHover>
-            <div className="flex flex-row gap-4">
-              {programs.map((p) =>
-                p.logo ? (
-                  <Image
-                    key={p.id}
-                    src={p.logo}
-                    alt="Program logo"
-                    width={32}
-                    height={32}
-                    className="grayscale"
-                  />
-                ) : (
-                  <p key={p.id} className="text-muted">
-                    {p.name}
-                  </p>
-                ),
-              )}
-            </div>
-          </Marquee>
         </div>
       </div>
     </div>

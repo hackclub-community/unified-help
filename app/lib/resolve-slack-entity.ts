@@ -59,6 +59,33 @@ export async function resolveSlackUser(
   return { id, name, source: "api" };
 }
 
+export interface SlackUserSearchResult {
+  id: string;
+  name: string;
+  realName: string;
+  displayName: string;
+}
+
+export async function searchSlackUsers(
+  query: string,
+): Promise<SlackUserSearchResult[]> {
+  await throwIfNoAuth();
+  const json = await fetchFlaron<{
+    data?: {
+      id: string;
+      name?: string;
+      real_name?: string;
+      display_name?: string;
+    }[];
+  }>(`/users/search?q=${encodeURIComponent(query)}`);
+  return (json?.data ?? []).map((u) => ({
+    id: u.id,
+    name: u.name ?? "",
+    realName: u.real_name ?? "",
+    displayName: u.display_name ?? "",
+  }));
+}
+
 export async function resolveSlackChannel(
   id: string,
 ): Promise<ResolvedSlackChannel | null> {

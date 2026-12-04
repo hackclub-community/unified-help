@@ -4,9 +4,12 @@ import {
   Avatar,
   Badge,
   Button,
+  ComboBox,
   EmptyState,
   Input,
+  type Key,
   Label,
+  ListBox,
   Modal,
   Skeleton,
   Table,
@@ -26,7 +29,7 @@ import {
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ProgramWithAssignees } from "../lib/types";
 import {
   addAsHelper,
@@ -36,6 +39,13 @@ import {
   reassignPoc,
   removeHelper,
 } from "../lib/actions";
+import {
+  searchSlackUsers,
+  SlackUserSearchResult,
+} from "../lib/resolve-slack-entity";
+
+const slackUserLabel = (u: SlackUserSearchResult) =>
+  u.displayName || u.realName || u.name || u.id;
 
 export default function PeopleUI({
   program,
@@ -44,12 +54,54 @@ export default function PeopleUI({
   program: ProgramWithAssignees;
   isAdmin: boolean;
 }) {
-  const [slackId, setSlackId] = useState("");
+  const [slackQuery, setSlackQuery] = useState("");
+  const [selectedSlackUser, setSelectedSlackUser] =
+    useState<SlackUserSearchResult | null>(null);
+  const [slackResults, setSlackResults] = useState<SlackUserSearchResult[]>([]);
+  const [isSearchingSlack, setIsSearchingSlack] = useState(false);
   const isPocUser = (userId: string) => userId === program.poc?.id;
   const isPocSlackUser = (slackId: string) =>
     slackId === program.poc?.slackUserId;
 
+  useEffect(() => {
+    const query = slackQuery.trim();
+    if (selectedSlackUser && slackQuery === slackUserLabel(selectedSlackUser)) {
+      return;
+    }
+    if (query.length < 2) {
+      setSlackResults([]);
+      setIsSearchingSlack(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingSlack(true);
+    const timeout = setTimeout(async () => {
+      try {
+        const results = await searchSlackUsers(query);
+        if (!cancelled) setSlackResults(results);
+      } catch {
+        if (!cancelled) setSlackResults([]);
+      } finally {
+        if (!cancelled) setIsSearchingSlack(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [slackQuery, selectedSlackUser]);
+
+  function handleSlackUserSelect(key: Key | null) {
+    const user = slackResults.find((u) => u.id === key) ?? null;
+    setSelectedSlackUser(user);
+    if (user) setSlackQuery(slackUserLabel(user));
+  }
+
   async function handleAddUserAsHelper() {
+    const slackId =
+      selectedSlackUser && slackQuery === slackUserLabel(selectedSlackUser)
+        ? selectedSlackUser.id
+        : slackQuery.trim();
     let user;
     try {
       user = await lookupSlackUser(slackId);
@@ -74,6 +126,9 @@ export default function PeopleUI({
       indicator: <CheckIcon />,
       variant: "success",
     });
+    setSlackQuery("");
+    setSelectedSlackUser(null);
+    setSlackResults([]);
   }
 
   async function handlePromoteUser(id: string) {
@@ -137,26 +192,87 @@ export default function PeopleUI({
                 </Modal.Header>
                 <Modal.Body>
                   <div className="flex flex-col gap-2">
-                    <Label htmlFor="programName">
-                      Enter the Slack ID of the user you want to add
-                    </Label>
-                    <p className="text-muted">
-                      Get this by going to #what-is-my-slack-id or go to the
-                      Slack profile, clicking on the 3 dots, and clicking
-                      &quot;Copy member ID&quot;
+                    <ComboBox
+                      fullWidth
+                      allowsCustomValue
+                      allowsEmptyCollection
+                      menuTrigger="input"
+                      inputValue={slackQuery}
+                      onInputChange={setSlackQuery}
+                      selectedKey={selectedSlackUser?.id ?? null}
+                      onSelectionChange={handleSlackUserSelect}
+                    >
+                      <Label>Search for a Slack user to add</Label>
+                      <ComboBox.InputGroup>
+                        <Input
+                          type="text"
+                          variant="secondary"
+                          placeholder="Search by name or enter a user ID"
+                        />
+                        <ComboBox.Trigger />
+                      </ComboBox.InputGroup>
+                      <ComboBox.Popover>
+                        <ListBox
+                          renderEmptyState={() => (
+                            <EmptyState className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+                              <span className="text-sm text-muted">
+                                {isSearchingSlack
+                                  ? "Searching..."
+                                  : slackQuery.trim().length < 2
+                                    ? "Type at least 2 characters"
+                                    : "No users found"}
+                              </span>
+                            </EmptyState>
+                          )}
+                        >
+                          {slackResults.map((u) => (
+                            <ListBox.Item
+                              key={u.id}
+                              id={u.id}
+                              textValue={slackUserLabel(u)}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <Avatar size="sm">
+                                  <Avatar.Image
+                                    src={`https://cachet.dunkirk.sh/users/${u.id}/r`}
+                                    alt="Profile picture"
+                                  />
+                                  <Avatar.Fallback>
+                                    {slackUserLabel(u).substring(0, 1)}
+                                  </Avatar.Fallback>
+                                </Avatar>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-medium truncate">
+                                    {slackUserLabel(u)}
+                                  </span>
+                                  {u.realName && (
+                                    <span className="text-sm text-muted truncate">
+                                      {u.realName}
+                                    </span>
+                                  )}
+                                  <span className="font-mono text-xs text-muted truncate">
+                                    {u.id}
+                                  </span>
+                                </div>
+                              </div>
+                            </ListBox.Item>
+                          ))}
+                        </ListBox>
+                      </ComboBox.Popover>
+                    </ComboBox>
+                    <p className="text-muted text-sm">
+                      You can also paste a Slack member ID. To find one, open
+                      the Slack profile, click the 3 dots, and click &quot;Copy
+                      member ID&quot;.
                     </p>
-                    <Input
-                      type="text"
-                      id="programName"
-                      variant="secondary"
-                      value={slackId}
-                      onChange={(e) => setSlackId(e.target.value)}
-                      className="font-mono"
-                    />
                   </div>
                 </Modal.Body>
                 <Modal.Footer>
-                  <Button slot="close" onClick={handleAddUserAsHelper}>
+                  <Button
+                    slot="close"
+                    onClick={handleAddUserAsHelper}
+                    isDisabled={!slackQuery.trim()}
+                  >
                     <PlusIcon />
                     Add
                   </Button>
