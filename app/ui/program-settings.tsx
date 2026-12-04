@@ -367,7 +367,7 @@ export default function ProgramSettings({
     await deleteProgram(program.id);
   }
   return (
-    <div className="flex flex-col gap-4 p-4 w-full">
+    <div className="flex flex-col gap-4 p-4 w-full flex-1 min-h-0 overflow-y-auto">
       <div className="flex gap-2 items-center">
         <h2 className="text-lg font-bold">Settings for {program?.name}</h2>
         {program.managed && <Chip>Managed</Chip>}

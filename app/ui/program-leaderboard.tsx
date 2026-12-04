@@ -7,6 +7,7 @@ import {
   Label,
   Pagination,
   RangeCalendar,
+  Skeleton,
   SortDescriptor,
 } from "@heroui/react";
 import UsersTable from "./users-table";
@@ -226,6 +227,60 @@ export default function ProgramLeaderboard({
           rankStart={startUserItem}
         />
       )}
+    </div>
+  );
+}
+
+export function ProgramLeaderboardSkeleton({
+  isAll = false,
+}: {
+  isAll?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-6 px-4 py-4 flex-1 min-h-0 overflow-y-auto">
+      <div className="flex justify-between gap-4 items-center">
+        <div className="flex gap-4 items-center">
+          <Skeleton className="size-8 rounded-md" />
+          <Skeleton className="h-7 w-56 rounded-md" />
+        </div>
+        {!isAll && <Skeleton className="h-14 w-72 rounded-md" />}
+      </div>
+      <div className="flex justify-between gap-4 items-center">
+        <Skeleton className="h-4 w-48 rounded-md" />
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-20 rounded-md" />
+          <Skeleton className="size-8 rounded-md" />
+          <Skeleton className="size-8 rounded-md" />
+          <Skeleton className="size-8 rounded-md" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
+          <Skeleton className="h-4 w-10 rounded-md" />
+          <Skeleton className="h-4 w-24 rounded-md" />
+          <Skeleton className="h-4 w-16 rounded-md" />
+          <Skeleton className="h-4 w-16 rounded-md" />
+          <Skeleton className="h-4 w-16 rounded-md" />
+          <Skeleton className="h-4 w-16 rounded-md" />
+        </div>
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center"
+          >
+            <Skeleton className="h-4 w-6 rounded-md" />
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-8 rounded-full shrink-0" />
+              <Skeleton className="h-4 w-32 rounded-md" />
+            </div>
+            <Skeleton className="h-4 w-20 rounded-md" />
+            <Skeleton className="h-4 w-8 rounded-md" />
+            <Skeleton className="h-4 w-8 rounded-md" />
+            <Skeleton className="h-4 w-8 rounded-md" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

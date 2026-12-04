@@ -41,9 +41,11 @@ import {
   useSearchParams,
 } from "next/navigation";
 import {
+    CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
   CircleIcon,
   FilterIcon,
   InboxIcon,
@@ -60,9 +62,9 @@ const TICKET_STATUS: Record<
   number,
   { label: string; icon: typeof CircleIcon; className: string }
 > = {
-  0: { label: "Open", icon: CircleIcon, className: "text-warning" },
-  1: { label: "Assigned", icon: CircleIcon, className: "text-accent" },
-  2: { label: "Resolved", icon: CircleCheckIcon, className: "text-success" },
+  0: { label: "Open", icon: CircleDashedIcon, className: "text-warning" },
+  1: { label: "Assigned", icon: CircleIcon, className: "text-blue-500" },
+  2: { label: "Resolved", icon: CheckIcon, className: "text-success" },
 };
 
 const TICKET_TAB_LABELS: Record<TicketTab, string> = {
@@ -309,6 +311,21 @@ export default function TicketsLayout({
     },
   });
 
+  const listQuery = [
+    programId,
+    tab,
+    searchTermDebounced,
+    selectedUsersDebounced.join(","),
+    selectedTagsDebounced.join(","),
+    statusFilterDebounced,
+    sortDebounced,
+  ].join("|");
+
+  useEffect(() => {
+    // a different query swaps the whole list, so don't notify about its tickets as new
+    isFirstLoad.current = true;
+  }, [listQuery]);
+
   // opening a ticket clears its indicators
   if (
     openTicketId &&
@@ -379,8 +396,6 @@ export default function TicketsLayout({
   }
   function handleChangeTab(newTab: TicketTab) {
     if (newTab === tab) return;
-    // switching tabs swaps the whole list, so don't notify about its tickets as new
-    isFirstLoad.current = true;
     setTab(newTab);
   }
 
@@ -776,7 +791,7 @@ export default function TicketsLayout({
                           title={ticket.program.name}
                           aria-label={`From ${ticket.program.name}`}
                         >
-                          <Avatar size="sm" className="size-5">
+                          <Avatar size="sm" className="size-5 rounded-lg">
                             {ticket.program.logo && (
                               <Avatar.Image
                                 src={ticket.program.logo}

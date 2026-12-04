@@ -78,6 +78,15 @@ type PendingMessage = {
   dateCreated: Date;
 };
 
+const TICKET_STATUS: Record<
+  number,
+  { label: string; icon: typeof CircleIcon; className: string }
+> = {
+  0: { label: "Open", icon: CircleDashedIcon, className: "text-warning" },
+  1: { label: "Assigned", icon: CircleIcon, className: "text-blue-500" },
+  2: { label: "Resolved", icon: CheckIcon, className: "text-success" },
+};
+
 // Shared by sent and incoming messages so both animate in the same way.
 const ARRIVE_FROM = { opacity: 0, y: 12, scale: 0.96 };
 const ARRIVE_TO = { opacity: 1, y: 0, scale: 1 };
@@ -86,7 +95,9 @@ const ARRIVE_SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
 // Removes one occurrence of `value`, leaving the rest of the list untouched.
 function removeOne(list: string[], value: string) {
   const index = list.indexOf(value);
-  return index === -1 ? list : [...list.slice(0, index), ...list.slice(index + 1)];
+  return index === -1
+    ? list
+    : [...list.slice(0, index), ...list.slice(index + 1)];
 }
 
 // Marks where the replies that arrived while reading start.
@@ -265,9 +276,7 @@ export default function TicketUI({
       const known = new Set(prevTicket.replies.map((r) => r.id));
       const incoming = ticket.replies.filter((r) => !known.has(r.id));
       setArrivedReplyIds(
-        new Set(
-          incoming.filter((r) => !isSentFromHere(r)).map((r) => r.id),
-        ),
+        new Set(incoming.filter((r) => !isSentFromHere(r)).map((r) => r.id)),
       );
       const echoes = incoming.filter(isSentFromHere);
       if (echoes.length > 0) {
@@ -322,12 +331,15 @@ export default function TicketUI({
     action: Promise<T>,
     update: (current: TicketWithReplies) => TicketWithReplies,
   ) {
-    return mutate(action.then(() => undefined), {
-      optimisticData: (current) => update(current as TicketWithReplies),
-      rollbackOnError: true,
-      populateCache: false,
-      revalidate: true,
-    });
+    return mutate(
+      action.then(() => undefined),
+      {
+        optimisticData: (current) => update(current as TicketWithReplies),
+        rollbackOnError: true,
+        populateCache: false,
+        revalidate: true,
+      },
+    );
   }
 
   async function handleConnectTag(id: string) {
@@ -338,8 +350,7 @@ export default function TicketUI({
         connectTag(id, ticket.id, ticket.program.id),
         (t) => ({
           ...t,
-          tag:
-            tag && !t.tag.some((x) => x.id === id) ? [...t.tag, tag] : t.tag,
+          tag: tag && !t.tag.some((x) => x.id === id) ? [...t.tag, tag] : t.tag,
         }),
       );
     } catch {
@@ -388,7 +399,10 @@ export default function TicketUI({
     );
   }
 
-  async function sendPendingMessage(pending: PendingMessage, attribute: boolean) {
+  async function sendPendingMessage(
+    pending: PendingMessage,
+    attribute: boolean,
+  ) {
     try {
       if (pending.internal) {
         await postINote(pending.ticketId, pending.programId, pending.text);
@@ -682,12 +696,16 @@ export default function TicketUI({
   const firstUnseenId =
     firstUnseen?.kind === "reply" ? firstUnseen.r.id : undefined;
 
+  let status = TICKET_STATUS[0];
+  if (ticket) {
+    status = TICKET_STATUS[ticket.status];
+  }
+  const StatusIcon = status.icon;
+
   return (
     <Card className="m-2 p-0 gap-0 overflow-hidden h-full min-h-0 flex flex-col">
       {!ticket && !ticketError && (
-        <TicketSkeleton
-          showReply={isHelper && !!signedInUser && allowReply}
-        />
+        <TicketSkeleton showReply={isHelper && !!signedInUser && allowReply} />
       )}
       {ticketError && (
         <Alert status="danger">
@@ -757,10 +775,7 @@ export default function TicketUI({
                   href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
                   target="_blank"
                 >
-                  <Button
-                    variant="ghost"
-                    isIconOnly
-                  >
+                  <Button variant="ghost" isIconOnly>
                     <FaSlack width={16} />
                   </Button>
                 </Link>
@@ -919,12 +934,18 @@ export default function TicketUI({
                 </div>
 
                 <div className="flex flex-col gap-2 min-w-0">
-                  <div className="flex flex-row gap-2 items-center flex-wrap">
+                  <div className="flex flex-col gap-2 flex-wrap">
                     <Link
                       href={`/dashboard/profile/${ticket.slackUser.id}/program/${ticket.programId}`}
                     >
                       <p className="font-medium">{ticket.slackUser.username}</p>
                     </Link>
+                    <div
+                      className={`flex items-center gap-2 font-medium ${status.className}`}
+                    >
+                      <StatusIcon className="size-4 shrink-0" />
+                      {status.label}
+                    </div>
                   </div>
 
                   <div className="flex gap-2 items-center flex-wrap">
@@ -942,7 +963,7 @@ export default function TicketUI({
                   </div>
                 </div>
               </div>
-              
+
               <div className="flex flex-col items-end gap-1 shrink-0 text-muted">
                 <time
                   dateTime={new Date(ticket.dateCreated).toISOString()}
@@ -951,7 +972,6 @@ export default function TicketUI({
                 >
                   {timeAgo(new Date(ticket.dateCreated))}
                 </time>
-                
               </div>
             </div>
           </div>
@@ -1135,9 +1155,14 @@ export default function TicketUI({
                 ))}
               {unseenCount > 0 && (
                 <div className="sticky bottom-4 flex justify-center">
-                  <Button size="sm" className="shadow-md" onClick={jumpToLatestReply}>
+                  <Button
+                    size="sm"
+                    className="shadow-md"
+                    onClick={jumpToLatestReply}
+                  >
                     <ArrowDownIcon />
-                    {unseenCount} new {unseenCount === 1 ? "message" : "messages"}
+                    {unseenCount} new{" "}
+                    {unseenCount === 1 ? "message" : "messages"}
                   </Button>
                 </div>
               )}
@@ -1182,7 +1207,11 @@ export default function TicketUI({
                       )}
                     </Button>
                   </div>
-                  <Checkbox isSelected={internalNote} onChange={setInternalNote} variant="secondary">
+                  <Checkbox
+                    isSelected={internalNote}
+                    onChange={setInternalNote}
+                    variant="secondary"
+                  >
                     <Checkbox.Content>
                       <Checkbox.Control>
                         <Checkbox.Indicator />
@@ -1195,9 +1224,14 @@ export default function TicketUI({
                 <Alert status="warning">
                   <Alert.Indicator />
                   <Alert.Content>
-                    <Alert.Title>To reply, link your Slack account.</Alert.Title>
+                    <Alert.Title>
+                      To reply, link your Slack account.
+                    </Alert.Title>
                     <Alert.Description>
-                      <Button onClick={handleLinkSlack} isPending={linkingSlack}>
+                      <Button
+                        onClick={handleLinkSlack}
+                        isPending={linkingSlack}
+                      >
                         {linkingSlack ? (
                           <>
                             <Spinner color="current" /> Linking...

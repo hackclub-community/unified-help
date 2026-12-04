@@ -19,10 +19,14 @@ import { REFRESH_INTERVAL } from "@/app/lib/constants";
 import { getUser } from "@/app/lib/data";
 import { authClient } from "@/app/lib/auth-client";
 import { useNotificationPermission } from "@/app/lib/use-notification-permission";
-import { TicketTabCountsResponse } from "@/app/lib/types";
+import {
+  ProgramWithAssignees,
+  TicketTabCountsResponse,
+} from "@/app/lib/types";
 import {
   ArrowLeftIcon,
   BellIcon,
+  HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
   LogOutIcon,
@@ -63,6 +67,12 @@ export default function Sidebar({
     fetcher,
     { refreshInterval: REFRESH_INTERVAL },
   );
+  const { data: programInfo } = useSWR<ProgramWithAssignees>(
+    programId && programId !== "all"
+      ? `/api/programs/${programId}/info`
+      : null,
+    fetcher,
+  );
   const asideRef = useRef<HTMLElement>(null);
   const { width, handleProps } = useResizableWidth({
     storageKey: "dashboard-sidebar-width",
@@ -75,10 +85,21 @@ export default function Sidebar({
   const inboxHref = `/dashboard/programs/${scopeId}`;
   const direction = programId ? 1 : -1;
 
+  const isOutsideProgram = !programId || isAll;
+
   const navItems = [
     {
+      label: "Home",
+      href: "/dashboard",
+      icon: <HomeIcon size={16} />,
+      outsideProgramOnly: true,
+    },
+    {
       label: "Dashboard",
-      href: programId ? `/dashboard/programs/${programId}` : "/dashboard",
+      href:
+        programId && !isAll
+          ? `/dashboard/programs/${programId}`
+          : "/dashboard/programs/all",
       icon: <LayoutDashboardIcon size={16} />,
     },
     {
@@ -91,7 +112,7 @@ export default function Sidebar({
       label: "People",
       href: `/dashboard/programs/${programId}/people`,
       icon: <UsersRoundIcon size={16} />,
-      count: 18,
+      count: programInfo?.assignedUsers.length,
       programOnly: true,
     },
     {
@@ -105,7 +126,11 @@ export default function Sidebar({
       icon: <SettingsIcon size={16} />,
       programOnly: true,
     },
-  ].filter((item) => !item.programOnly || (programId && !isAll));
+  ].filter(
+    (item) =>
+      (!item.programOnly || (programId && !isAll)) &&
+      (!item.outsideProgramOnly || isOutsideProgram),
+  );
 
   return (
     <>

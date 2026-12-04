@@ -148,7 +148,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
   }
 
   return (
-    <div className="flex flex-col p-4 gap-6 w-full min-h-full">
+    <div className="flex flex-col p-4 gap-6 w-full flex-1 min-h-0 overflow-y-auto">
       <div className="flex items-center justify-between">
         {isAll && (
           <div className="flex flex-col gap-2">

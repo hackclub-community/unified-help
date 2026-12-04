@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import Header from "./ui/header";
 import { Toast } from "@heroui/react";
-import { HammerIcon } from "lucide-react";
 
 export const metadata: Metadata = {
   title: {
@@ -10,7 +8,9 @@ export const metadata: Metadata = {
     default: "Unified Help",
   },
   description: "All your Hack Club support tickets, under one roof",
-  metadataBase: new URL(process.env["BETTER_AUTH_URL"] ?? "http://localhost:3000"), // i should probably rename this env var
+  metadataBase: new URL(
+    process.env["BETTER_AUTH_URL"] ?? "http://localhost:3000",
+  ), // i should probably rename this env var
 };
 
 export default async function RootLayout({
@@ -40,10 +40,9 @@ export default async function RootLayout({
         />
       </head>
       <Toast.Provider placement="top" />
+
       <body className="min-h-full flex flex-col overflow-x-hidden bg-background text-foreground">
-        <div className="flex flex-col h-screen">
-          {children}
-        </div>
+        <div className="flex flex-col h-screen">{children}</div>
       </body>
     </html>
   );
