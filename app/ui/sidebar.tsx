@@ -37,8 +37,8 @@ import {
   UsersRoundIcon,
 } from "lucide-react";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
-import { useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
 
@@ -51,6 +51,8 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get("searchTerm") ?? "");
   const { resolvedTheme, setTheme } = useTheme("dark");
   const { permission, requestPermission } = useNotificationPermission();
   const showEnableNotifications =
@@ -215,18 +217,24 @@ export default function Sidebar({
                 </Select>
               </div>
 
-              <SearchField name="sidebar-search" fullWidth aria-label="Search">
+              <SearchField
+                name="sidebar-search"
+                fullWidth
+                aria-label="Search"
+                value={search}
+                onChange={setSearch}
+                onSubmit={(term) => {
+                  const trimmed = term.trim();
+                  router.push(
+                    trimmed
+                      ? `/dashboard/search?searchTerm=${encodeURIComponent(trimmed)}`
+                      : "/dashboard/search",
+                  );
+                }}
+              >
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input
-              placeholder={
-                isAll
-                  ? "Search all programs"
-                  : programId
-                    ? `Search ${programName}`
-                    : "Search across Hack Club"
-              }
-            />
+                  <SearchField.Input placeholder="Search tickets or users across Unified Help" />
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>

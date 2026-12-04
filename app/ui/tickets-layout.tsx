@@ -30,6 +30,7 @@ import {
   useFilter,
   Chip,
   Skeleton,
+  Popover,
 } from "@heroui/react";
 import Link from "next/link";
 import useSWR from "swr";
@@ -41,7 +42,7 @@ import {
   useSearchParams,
 } from "next/navigation";
 import {
-    CheckIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CircleCheckIcon,
@@ -460,246 +461,268 @@ export default function TicketsLayout({
                 <SearchField.ClearButton />
               </SearchField.Group>
             </SearchField>
-            <ToggleButton isSelected={showFilters} onChange={setShowFilters} isIconOnly>
-              <FilterIcon />
-            </ToggleButton>
+            <Popover>
+              <ToggleButton
+                isSelected={showFilters}
+                onChange={setShowFilters}
+                isIconOnly
+              >
+                <FilterIcon />
+              </ToggleButton>
+              <Popover.Content>
+                <Popover.Dialog>
+                <div className="flex flex-col gap-1">
+                  {!isAll && (
+                    <>
+                      <Autocomplete
+                        placeholder="Select assignees"
+                        selectionMode="multiple"
+                        isDisabled={isLocked}
+                        value={isLocked ? [] : selectedUsers}
+                        onChange={(keys) => {
+                          setSelectedUsers(keys);
+                          handleSearch();
+                        }}
+                      >
+                        <Label>Assignees</Label>
+                        <Autocomplete.Trigger>
+                          <Autocomplete.Value>
+                            {({
+                              defaultChildren,
+                              isPlaceholder,
+                              state,
+                            }: {
+                              defaultChildren?: React.ReactNode;
+                              isPlaceholder: boolean;
+                              state: { selectedItems: readonly { key: Key }[] };
+                            }) => {
+                              if (isLocked) {
+                                return tab === "mine"
+                                  ? (tabCounts?.signedInUser?.username ?? "You")
+                                  : "No one";
+                              }
+                              if (
+                                isPlaceholder ||
+                                state.selectedItems.length === 0
+                              ) {
+                                return defaultChildren;
+                              }
+                              const selectedItemsKeys = state.selectedItems.map(
+                                (item) => item.key,
+                              );
+                              return (
+                                <TagGroup size="sm" onRemove={onRemoveUserTags}>
+                                  <TagGroup.List>
+                                    {selectedItemsKeys.map((selectedItemKey) => {
+                                      const item = program?.assignedUsers.find(
+                                        (s) => s.id === selectedItemKey,
+                                      );
+                                      if (!item) return null;
+                                      return (
+                                        <Tag key={item.id} id={item.id}>
+                                          {item.username}
+                                        </Tag>
+                                      );
+                                    })}
+                                  </TagGroup.List>
+                                </TagGroup>
+                              );
+                            }}
+                          </Autocomplete.Value>
+                          <Autocomplete.Indicator />
+                        </Autocomplete.Trigger>
+                        <Autocomplete.Popover>
+                          <Autocomplete.Filter filter={contains}>
+                            <SearchField
+                              autoFocus
+                              name="search"
+                              variant="secondary"
+                            >
+                              <SearchField.Group>
+                                <SearchField.SearchIcon />
+                                <SearchField.Input placeholder="Search..." />
+                                <SearchField.ClearButton />
+                              </SearchField.Group>
+                            </SearchField>
+                            <ListBox
+                              renderEmptyState={() => (
+                                <EmptyState>No results found</EmptyState>
+                              )}
+                            >
+                              {program &&
+                                !programError &&
+                                !programIsLoading &&
+                                program?.assignedUsers.map((user) => (
+                                  <ListBox.Item
+                                    key={user.id}
+                                    id={user.id}
+                                    textValue={user.username}
+                                  >
+                                    {user.username}
+                                    <ListBox.ItemIndicator />
+                                  </ListBox.Item>
+                                ))}
+                            </ListBox>
+                          </Autocomplete.Filter>
+                        </Autocomplete.Popover>
+                      </Autocomplete>
+                      <Autocomplete
+                        placeholder="Select tags"
+                        selectionMode="multiple"
+                        value={selectedTags}
+                        onChange={(keys) => {
+                          setSelectedTags(keys);
+                          handleSearch();
+                        }}
+                      >
+                        <Label>Tags</Label>
+                        <Autocomplete.Trigger>
+                          <Autocomplete.Value>
+                            {({
+                              defaultChildren,
+                              isPlaceholder,
+                              state,
+                            }: {
+                              defaultChildren?: React.ReactNode;
+                              isPlaceholder: boolean;
+                              state: { selectedItems: readonly { key: Key }[] };
+                            }) => {
+                              if (
+                                isPlaceholder ||
+                                state.selectedItems.length === 0
+                              ) {
+                                return defaultChildren;
+                              }
+                              const selectedItemsKeys = state.selectedItems.map(
+                                (item) => item.key,
+                              );
+                              return (
+                                <TagGroup size="sm" onRemove={onRemoveTicketTags}>
+                                  <TagGroup.List>
+                                    {selectedItemsKeys.map((selectedItemKey) => {
+                                      const item = program?.tags.find(
+                                        (s) => s.id === selectedItemKey,
+                                      );
+                                      if (!item) return null;
+                                      return (
+                                        <Tag key={item.id} id={item.id}>
+                                          {item.name}
+                                        </Tag>
+                                      );
+                                    })}
+                                  </TagGroup.List>
+                                </TagGroup>
+                              );
+                            }}
+                          </Autocomplete.Value>
+                          <Autocomplete.Indicator />
+                        </Autocomplete.Trigger>
+                        <Autocomplete.Popover>
+                          <Autocomplete.Filter filter={contains}>
+                            <SearchField
+                              autoFocus
+                              name="search"
+                              variant="secondary"
+                            >
+                              <SearchField.Group>
+                                <SearchField.SearchIcon />
+                                <SearchField.Input placeholder="Search..." />
+                                <SearchField.ClearButton />
+                              </SearchField.Group>
+                            </SearchField>
+                            <ListBox
+                              renderEmptyState={() => (
+                                <EmptyState>No results found</EmptyState>
+                              )}
+                            >
+                              {program &&
+                                !programError &&
+                                !programIsLoading &&
+                                program?.tags.map((tag) => (
+                                  <ListBox.Item
+                                    key={tag.id}
+                                    id={tag.id}
+                                    textValue={tag.name}
+                                  >
+                                    {tag.name}
+                                    <ListBox.ItemIndicator />
+                                  </ListBox.Item>
+                                ))}
+                            </ListBox>
+                          </Autocomplete.Filter>
+                        </Autocomplete.Popover>
+                      </Autocomplete>
+                    </>
+                  )}
+                  <div className="flex gap-4">
+                    <Select
+                      onChange={(key) => {
+                        if (key !== null) {
+                          handleChangeStatusFilter(String(key));
+                          handleSearch();
+                        }
+                      }}
+                      value={isLocked ? LOCKED_STATUS_FILTER : statusFilter}
+                      isDisabled={isLocked}
+                      className="w-1/2"
+                    >
+                      <Label>Status</Label>
+                      <Select.Trigger>
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover>
+                        <ListBox>
+                          <ListBox.Item id="0,1,2" value="0,1,2">
+                            All statuses
+                          </ListBox.Item>
+                          <ListBox.Item id="0,1" value="0,1">
+                            Open or assigned
+                          </ListBox.Item>
+                          <ListBox.Item id="0" value="0">
+                            Open
+                          </ListBox.Item>
+                          <ListBox.Item id="1" value="1">
+                            Assigned
+                          </ListBox.Item>
+                          <ListBox.Item id="2" value="2">
+                            Resolved
+                          </ListBox.Item>
+                        </ListBox>
+                      </Select.Popover>
+                    </Select>
+                    <Select
+                      onChange={(key) => {
+                        if (key !== null) {
+                          handleChangeSort(String(key));
+                          handleSearch();
+                        }
+                      }}
+                      value={sort}
+                      className="w-1/2"
+                    >
+                      <Label>Sort by</Label>
+                      <Select.Trigger>
+                        <Select.Value />
+                        <Select.Indicator />
+                      </Select.Trigger>
+                      <Select.Popover>
+                        <ListBox>
+                          <ListBox.Item id="asc" value="asc">
+                            Ascending
+                          </ListBox.Item>
+                          <ListBox.Item id="desc" value="desc">
+                            Descending
+                          </ListBox.Item>
+                        </ListBox>
+                      </Select.Popover>
+                    </Select>
+                  </div>
+                </div>
+                </Popover.Dialog>
+              </Popover.Content>
+            </Popover>
           </div>
-          {showFilters && (
-            <div className="flex flex-col gap-1 border-b border-accent-background pb-2">
-              {!isAll && (
-              <>
-              <Autocomplete
-                placeholder="Select assignees"
-                selectionMode="multiple"
-                isDisabled={isLocked}
-                value={isLocked ? [] : selectedUsers}
-                onChange={(keys) => {
-                  setSelectedUsers(keys);
-                  handleSearch();
-                }}
-              >
-                <Label>Assignees</Label>
-                <Autocomplete.Trigger>
-                  <Autocomplete.Value>
-                    {({
-                      defaultChildren,
-                      isPlaceholder,
-                      state,
-                    }: {
-                      defaultChildren?: React.ReactNode;
-                      isPlaceholder: boolean;
-                      state: { selectedItems: readonly { key: Key }[] };
-                    }) => {
-                      if (isLocked) {
-                        return tab === "mine"
-                          ? (tabCounts?.signedInUser?.username ?? "You")
-                          : "No one";
-                      }
-                      if (isPlaceholder || state.selectedItems.length === 0) {
-                        return defaultChildren;
-                      }
-                      const selectedItemsKeys = state.selectedItems.map(
-                        (item) => item.key,
-                      );
-                      return (
-                        <TagGroup size="sm" onRemove={onRemoveUserTags}>
-                          <TagGroup.List>
-                            {selectedItemsKeys.map((selectedItemKey) => {
-                              const item = program?.assignedUsers.find(
-                                (s) => s.id === selectedItemKey,
-                              );
-                              if (!item) return null;
-                              return (
-                                <Tag key={item.id} id={item.id}>
-                                  {item.username}
-                                </Tag>
-                              );
-                            })}
-                          </TagGroup.List>
-                        </TagGroup>
-                      );
-                    }}
-                  </Autocomplete.Value>
-                  <Autocomplete.Indicator />
-                </Autocomplete.Trigger>
-                <Autocomplete.Popover>
-                  <Autocomplete.Filter filter={contains}>
-                    <SearchField autoFocus name="search" variant="secondary">
-                      <SearchField.Group>
-                        <SearchField.SearchIcon />
-                        <SearchField.Input placeholder="Search..." />
-                        <SearchField.ClearButton />
-                      </SearchField.Group>
-                    </SearchField>
-                    <ListBox
-                      renderEmptyState={() => (
-                        <EmptyState>No results found</EmptyState>
-                      )}
-                    >
-                      {program &&
-                        !programError &&
-                        !programIsLoading &&
-                        program?.assignedUsers.map((user) => (
-                          <ListBox.Item
-                            key={user.id}
-                            id={user.id}
-                            textValue={user.username}
-                          >
-                            {user.username}
-                            <ListBox.ItemIndicator />
-                          </ListBox.Item>
-                        ))}
-                    </ListBox>
-                  </Autocomplete.Filter>
-                </Autocomplete.Popover>
-              </Autocomplete>
-              <Autocomplete
-                placeholder="Select tags"
-                selectionMode="multiple"
-                value={selectedTags}
-                onChange={(keys) => {
-                  setSelectedTags(keys);
-                  handleSearch();
-                }}
-              >
-                <Label>Tags</Label>
-                <Autocomplete.Trigger>
-                  <Autocomplete.Value>
-                    {({
-                      defaultChildren,
-                      isPlaceholder,
-                      state,
-                    }: {
-                      defaultChildren?: React.ReactNode;
-                      isPlaceholder: boolean;
-                      state: { selectedItems: readonly { key: Key }[] };
-                    }) => {
-                      if (isPlaceholder || state.selectedItems.length === 0) {
-                        return defaultChildren;
-                      }
-                      const selectedItemsKeys = state.selectedItems.map(
-                        (item) => item.key,
-                      );
-                      return (
-                        <TagGroup size="sm" onRemove={onRemoveTicketTags}>
-                          <TagGroup.List>
-                            {selectedItemsKeys.map((selectedItemKey) => {
-                              const item = program?.tags.find(
-                                (s) => s.id === selectedItemKey,
-                              );
-                              if (!item) return null;
-                              return (
-                                <Tag key={item.id} id={item.id}>
-                                  {item.name}
-                                </Tag>
-                              );
-                            })}
-                          </TagGroup.List>
-                        </TagGroup>
-                      );
-                    }}
-                  </Autocomplete.Value>
-                  <Autocomplete.Indicator />
-                </Autocomplete.Trigger>
-                <Autocomplete.Popover>
-                  <Autocomplete.Filter filter={contains}>
-                    <SearchField autoFocus name="search" variant="secondary">
-                      <SearchField.Group>
-                        <SearchField.SearchIcon />
-                        <SearchField.Input placeholder="Search..." />
-                        <SearchField.ClearButton />
-                      </SearchField.Group>
-                    </SearchField>
-                    <ListBox
-                      renderEmptyState={() => (
-                        <EmptyState>No results found</EmptyState>
-                      )}
-                    >
-                      {program &&
-                        !programError &&
-                        !programIsLoading &&
-                        program?.tags.map((tag) => (
-                          <ListBox.Item
-                            key={tag.id}
-                            id={tag.id}
-                            textValue={tag.name}
-                          >
-                            {tag.name}
-                            <ListBox.ItemIndicator />
-                          </ListBox.Item>
-                        ))}
-                    </ListBox>
-                  </Autocomplete.Filter>
-                </Autocomplete.Popover>
-              </Autocomplete>
-              </>
-              )}
-              <div className="flex gap-4">
-                <Select
-                  onChange={(key) => {
-                    if (key !== null) {
-                      handleChangeStatusFilter(String(key));
-                      handleSearch();
-                    }
-                  }}
-                  value={isLocked ? LOCKED_STATUS_FILTER : statusFilter}
-                  isDisabled={isLocked}
-                  className="w-1/2"
-                >
-                  <Label>Status</Label>
-                  <Select.Trigger>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
-                      <ListBox.Item id="0,1,2" value="0,1,2">
-                        All statuses
-                      </ListBox.Item>
-                      <ListBox.Item id="0,1" value="0,1">
-                        Open or assigned
-                      </ListBox.Item>
-                      <ListBox.Item id="0" value="0">
-                        Open
-                      </ListBox.Item>
-                      <ListBox.Item id="1" value="1">
-                        Assigned
-                      </ListBox.Item>
-                      <ListBox.Item id="2" value="2">
-                        Resolved
-                      </ListBox.Item>
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-                <Select
-                  onChange={(key) => {
-                    if (key !== null) {
-                      handleChangeSort(String(key));
-                      handleSearch();
-                    }
-                  }}
-                  value={sort}
-                  className="w-1/2"
-                >
-                  <Label>Sort by</Label>
-                  <Select.Trigger>
-                    <Select.Value />
-                    <Select.Indicator />
-                  </Select.Trigger>
-                  <Select.Popover>
-                    <ListBox>
-                      <ListBox.Item id="asc" value="asc">
-                        Ascending
-                      </ListBox.Item>
-                      <ListBox.Item id="desc" value="desc">
-                        Descending
-                      </ListBox.Item>
-                    </ListBox>
-                  </Select.Popover>
-                </Select>
-              </div>
-            </div>
-          )}
         </div>
         <div className="flex flex-col gap-2 px-4 py-2">
           {(!ticketPages || programTicketsIsLoading) &&

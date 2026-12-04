@@ -162,16 +162,12 @@ export default function SearchPageUI() {
     setTicketsPage(1);
   }
   return (
-    <div className="flex flex-col gap-6 px-36 py-4 flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col gap-6 p-4 flex-1 min-h-0 overflow-y-auto">
       <div className="flex justify-between items-center">
         <div className="flex gap-4 items-center">
           <SearchIcon width={32} />
           <p className="font-bold text-2xl">Global Search</p>
         </div>
-        <Input
-          value={search}
-          onChange={(e) => handleChangeSearchTerm(e.target.value)}
-        />
       </div>
       <div className="flex justify-between items-center">
         <p className="font-bold text-xl">Users</p>

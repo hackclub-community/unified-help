@@ -100,8 +100,8 @@ export default function ProgramLeaderboard({
   }
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-4 flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between gap-4 items-center">
+    <div className="flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto">
+      <div className="flex justify-between gap-4 items-center p-4 sticky top-0 bg-background z-50">
         <div className="flex gap-4 items-center">
           <PodiumIcon width={32} />
           <p className="font-bold text-2xl">
@@ -158,75 +158,78 @@ export default function ProgramLeaderboard({
           </DateRangePicker>
         )}
       </div>
-      {users && (
-        <Pagination className="w-full">
-          {" "}
-          {/* from heroUI docs */}
-          <Pagination.Summary>
-            Showing {startUserItem}-{endUserItem} of {users.total ?? 0} results
-          </Pagination.Summary>
-          <Pagination.Content>
-            <Pagination.Item>
-              <Pagination.Previous
-                isDisabled={usersPage === 1}
-                onPress={() => setUsersPage((p) => p - 1)}
-              >
-                <Pagination.PreviousIcon />
-                <span>Previous</span>
-              </Pagination.Previous>
-            </Pagination.Item>
-            {getUserPageNumbers().map((p, i) =>
-              p === "ellipsis" ? (
-                <Pagination.Item key={`ellipsis-${i}`}>
-                  <Pagination.Ellipsis />
-                </Pagination.Item>
-              ) : (
-                <Pagination.Item key={p}>
-                  <Pagination.Link
-                    isActive={p === usersPage}
-                    onPress={() => setUsersPage(p)}
-                  >
-                    {p}
-                  </Pagination.Link>
-                </Pagination.Item>
-              ),
-            )}
-            <Pagination.Item>
-              <Pagination.Next
-                isDisabled={usersPage === totalUsersPages}
-                onPress={() => setUsersPage((p) => p + 1)}
-              >
-                <span>Next</span>
-                <Pagination.NextIcon />
-              </Pagination.Next>
-            </Pagination.Item>
-          </Pagination.Content>
-        </Pagination>
-      )}
-      {(!users || usersIsLoading) && !usersError && <Loading />}
-      {usersError && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>
-              There was a problem fetching this program&apos;s leaderboard
-            </Alert.Title>
-            <Alert.Description>
-              Please try again by refreshing.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-      {users && (
-        <UsersTable
-          users={users.users}
-          programId={isAll ? undefined : programId}
-          sortDescriptor={userSortDescriptor}
-          setSortDescriptor={handleSetUserSortDescriptor}
-          height={120}
-          rankStart={startUserItem}
-        />
-      )}
+      <div className="p-4">
+        {users && (
+          <Pagination className="w-full">
+            {" "}
+            {/* from heroUI docs */}
+            <Pagination.Summary>
+              Showing {startUserItem}-{endUserItem} of {users.total ?? 0}{" "}
+              results
+            </Pagination.Summary>
+            <Pagination.Content>
+              <Pagination.Item>
+                <Pagination.Previous
+                  isDisabled={usersPage === 1}
+                  onPress={() => setUsersPage((p) => p - 1)}
+                >
+                  <Pagination.PreviousIcon />
+                  <span>Previous</span>
+                </Pagination.Previous>
+              </Pagination.Item>
+              {getUserPageNumbers().map((p, i) =>
+                p === "ellipsis" ? (
+                  <Pagination.Item key={`ellipsis-${i}`}>
+                    <Pagination.Ellipsis />
+                  </Pagination.Item>
+                ) : (
+                  <Pagination.Item key={p}>
+                    <Pagination.Link
+                      isActive={p === usersPage}
+                      onPress={() => setUsersPage(p)}
+                    >
+                      {p}
+                    </Pagination.Link>
+                  </Pagination.Item>
+                ),
+              )}
+              <Pagination.Item>
+                <Pagination.Next
+                  isDisabled={usersPage === totalUsersPages}
+                  onPress={() => setUsersPage((p) => p + 1)}
+                >
+                  <span>Next</span>
+                  <Pagination.NextIcon />
+                </Pagination.Next>
+              </Pagination.Item>
+            </Pagination.Content>
+          </Pagination>
+        )}
+        {(!users || usersIsLoading) && !usersError && <Loading />}
+        {usersError && (
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>
+                There was a problem fetching this program&apos;s leaderboard
+              </Alert.Title>
+              <Alert.Description>
+                Please try again by refreshing.
+              </Alert.Description>
+            </Alert.Content>
+          </Alert>
+        )}
+        {users && (
+          <UsersTable
+            users={users.users}
+            programId={isAll ? undefined : programId}
+            sortDescriptor={userSortDescriptor}
+            setSortDescriptor={handleSetUserSortDescriptor}
+            height={120}
+            rankStart={startUserItem}
+          />
+        )}
+      </div>
     </div>
   );
 }
