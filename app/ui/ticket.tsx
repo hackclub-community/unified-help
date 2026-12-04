@@ -18,6 +18,7 @@ import {
 } from "@heroui/react";
 import {
   CheckIcon,
+  ArrowDownIcon,
   ChevronDownIcon,
   CircleAlertIcon,
   CircleDashedIcon,
@@ -42,7 +43,7 @@ import {
   TicketWithReplies,
 } from "../lib/types";
 import Post from "./post";
-import { getShortTitle } from "../lib/tools";
+import { getShortTitle, timeAgo } from "../lib/tools";
 import Link from "next/link";
 import {
   REFRESH_INTERVAL,
@@ -62,10 +63,40 @@ import {
   assignTicketToHelper,
   unassignTicketUser,
 } from "../lib/actions";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { SlackUser } from "@/generated/prisma/browser";
 import { authClient } from "../lib/auth-client";
 import { FaSlack } from "react-icons/fa";
+import { motion } from "motion/react";
+
+type PendingMessage = {
+  id: string;
+  ticketId: string;
+  programId: string;
+  text: string;
+  internal: boolean;
+  dateCreated: Date;
+};
+
+// Shared by sent and incoming messages so both animate in the same way.
+const ARRIVE_FROM = { opacity: 0, y: 12, scale: 0.96 };
+const ARRIVE_TO = { opacity: 1, y: 0, scale: 1 };
+const ARRIVE_SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
+
+// Removes one occurrence of `value`, leaving the rest of the list untouched.
+function removeOne(list: string[], value: string) {
+  const index = list.indexOf(value);
+  return index === -1 ? list : [...list.slice(0, index), ...list.slice(index + 1)];
+}
+
+// Marks where the replies that arrived while reading start.
+const NewMessagesDivider = () => (
+  <div className="flex items-center gap-3 text-xs font-medium text-accent">
+    <span className="h-px flex-1 bg-accent" />
+    New messages
+    <span className="h-px flex-1 bg-accent" />
+  </div>
+);
 
 // Placeholder for a single post (avatar + name + message lines).
 const PostSkeleton = ({ lines }: { lines: number }) => (
@@ -177,7 +208,10 @@ export default function TicketUI({
   const attachmentsByMessage = attachmentsData?.attachments ?? {};
 
   const [message, setMessage] = useState("");
-  const [sending, setSending] = useState(false);
+  const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([]);
+  // Chains sends so they reach the server one at a time, in the order they were sent.
+  const sendQueue = useRef<Promise<void>>(Promise.resolve());
+  const activeTicketId = useRef(id);
   const [ctx, setCtx] = useState(() => {
     if (typeof window === "undefined") return true; // this useState was ai generated
     const stored = localStorage.getItem("ticket-attribution-enabled");
@@ -198,6 +232,89 @@ export default function TicketUI({
   useEffect(() => {
     localStorage.setItem("ticket-attribution-enabled", String(ctx));
   }, [ctx]);
+
+  useEffect(() => {
+    activeTicketId.current = id;
+  }, [id]);
+
+  // Replies that arrived after this ticket was opened. They're computed while rendering so a
+  // new reply mounts already animating in. `unseenReplyIds` drives the divider and jump button
+  // until the user scrolls back down to the latest message.
+  const [prevTicket, setPrevTicket] = useState(ticket);
+  const [arrivedReplyIds, setArrivedReplyIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [unseenReplyIds, setUnseenReplyIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  // Text of messages sent from this page that haven't come back as replies yet.
+  const [sentReplyTexts, setSentReplyTexts] = useState<string[]>([]);
+  const replyScrollRef = useRef<HTMLDivElement>(null);
+  const atBottomRef = useRef(false);
+
+  function isSentFromHere(r: TicketWithReplies["replies"][number]) {
+    return (
+      r.slackUserId === signedInUser?.id &&
+      sentReplyTexts.includes(r.message.trim())
+    );
+  }
+
+  if (ticket !== prevTicket) {
+    setPrevTicket(ticket);
+    if (ticket && prevTicket && prevTicket.id === ticket.id) {
+      const known = new Set(prevTicket.replies.map((r) => r.id));
+      const incoming = ticket.replies.filter((r) => !known.has(r.id));
+      setArrivedReplyIds(
+        new Set(
+          incoming.filter((r) => !isSentFromHere(r)).map((r) => r.id),
+        ),
+      );
+      const echoes = incoming.filter(isSentFromHere);
+      if (echoes.length > 0) {
+        setSentReplyTexts(
+          echoes.reduce(
+            (texts, r) => removeOne(texts, r.message.trim()),
+            sentReplyTexts,
+          ),
+        );
+      }
+    } else {
+      setArrivedReplyIds(new Set());
+      setUnseenReplyIds(new Set());
+    }
+  }
+
+  useEffect(() => {
+    if (arrivedReplyIds.size === 0) return;
+    const el = replyScrollRef.current;
+    if (el && (atBottomRef.current || el.scrollHeight <= el.clientHeight)) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      setUnseenReplyIds((prev) => new Set([...prev, ...arrivedReplyIds]));
+    }
+  }, [arrivedReplyIds]);
+
+  function handleReplyScroll(el: HTMLDivElement) {
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+    atBottomRef.current = atBottom;
+    if (atBottom) {
+      setUnseenReplyIds((prev) => (prev.size === 0 ? prev : new Set()));
+    }
+  }
+
+  function jumpToLatestReply() {
+    const el = replyScrollRef.current;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }
+
+  // Set when the user posts; the effect scrolls once the pending message is rendered.
+  const scrollToLatestOnSend = useRef(false);
+  useEffect(() => {
+    if (!scrollToLatestOnSend.current) return;
+    scrollToLatestOnSend.current = false;
+    const el = replyScrollRef.current;
+    el?.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [pendingMessages]);
 
   // Applies `update` to the cached ticket immediately, then runs the action.
   // On failure the cache is restored; on success it revalidates from the server.
@@ -249,17 +366,42 @@ export default function TicketUI({
     }
   }
 
-  async function handlePostMessage() {
+  function handlePostMessage() {
+    if (!ticket || message.length === 0) return;
+    const pending: PendingMessage = {
+      id: crypto.randomUUID(),
+      ticketId: ticket.id,
+      programId: ticket.programId,
+      text: message,
+      internal: internalNote,
+      dateCreated: new Date(),
+    };
+    setPendingMessages((prev) => [...prev, pending]);
+    scrollToLatestOnSend.current = true;
+    setUnseenReplyIds((prev) => (prev.size === 0 ? prev : new Set()));
+    if (!internalNote) {
+      setSentReplyTexts((prev) => [...prev, pending.text.trim()]);
+    }
+    setMessage("");
+    sendQueue.current = sendQueue.current.then(() =>
+      sendPendingMessage(pending, ctx),
+    );
+  }
+
+  async function sendPendingMessage(pending: PendingMessage, attribute: boolean) {
     try {
-      if (!ticket) return;
-      setSending(true);
-      if (internalNote) {
-        await postINote(ticket.id, ticket.programId, message);
+      if (pending.internal) {
+        await postINote(pending.ticketId, pending.programId, pending.text);
         toast("This internal note has been posted.", {
           indicator: <CheckIcon />,
         });
       } else {
-        await replyToTicket(ticket.id, ticket.programId, message, ctx);
+        await replyToTicket(
+          pending.ticketId,
+          pending.programId,
+          pending.text,
+          attribute,
+        );
         toast(
           "This message has been posted. It may take some time to update.",
           {
@@ -267,11 +409,18 @@ export default function TicketUI({
           },
         );
       }
-      setMessage("");
-      mutate();
-      setSending(false);
+      await mutate();
+      setPendingMessages((prev) => prev.filter((m) => m.id !== pending.id));
       return;
     } catch (e) {
+      setPendingMessages((prev) => prev.filter((m) => m.id !== pending.id));
+      if (!pending.internal) {
+        setSentReplyTexts((prev) => removeOne(prev, pending.text.trim()));
+      }
+      // Give the text back so it isn't lost, unless the user has already typed something new.
+      if (activeTicketId.current === pending.ticketId) {
+        setMessage((prev) => (prev.length === 0 ? pending.text : prev));
+      }
       const errMsg = e instanceof Error ? e.message : String(e);
       if (errMsg === "PARENT_MESSAGE_DELETED") {
         toast(
@@ -299,7 +448,6 @@ export default function TicketUI({
         });
       }
       console.error(e);
-      setSending(false);
       return;
     }
   }
@@ -525,6 +673,14 @@ export default function TicketUI({
         })),
       ].sort((a, b) => a.date - b.date)
     : [];
+  const unseenCount = ticket
+    ? ticket.replies.filter((r) => unseenReplyIds.has(r.id)).length
+    : 0;
+  const firstUnseen = timeline.find(
+    (entry) => entry.kind === "reply" && unseenReplyIds.has(entry.r.id),
+  );
+  const firstUnseenId =
+    firstUnseen?.kind === "reply" ? firstUnseen.r.id : undefined;
 
   return (
     <Card className="m-2 p-0 gap-0 overflow-hidden h-full min-h-0 flex flex-col">
@@ -788,17 +944,22 @@ export default function TicketUI({
               </div>
               
               <div className="flex flex-col items-end gap-1 shrink-0 text-muted">
-                <p className="text-foreground">
-                  {new Date(ticket.dateCreated).toLocaleTimeString([], {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                </p>
+                <time
+                  dateTime={new Date(ticket.dateCreated).toISOString()}
+                  title={new Date(ticket.dateCreated).toLocaleString()}
+                  className="text-foreground"
+                >
+                  {timeAgo(new Date(ticket.dateCreated))}
+                </time>
                 
               </div>
             </div>
           </div>
-          <div className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
+          <div
+            ref={replyScrollRef}
+            onScroll={(e) => handleReplyScroll(e.currentTarget)}
+            className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto"
+          >
             <div className="flex flex-col gap-4 p-4 ">
               <Post
                 username={ticket.slackUser.username}
@@ -923,26 +1084,63 @@ export default function TicketUI({
                   }
                 }
                 return (
-                  <Post
-                    username={r.slackUser.username}
-                    message={r.message}
-                    slackId={r.slackUserId}
-                    key={r.id}
-                    op={ticket.slackUserId === r.slackUserId}
-                    mine={signedInUser?.id === r.slackUserId}
-                    isHelper={r.slackUser.programs.some(
-                      (p) => p.id === programId,
-                    )}
-                    dateCreated={r.dateCreated}
-                    programId={ticket.programId}
-                    attachments={
-                      r.messageId
-                        ? attachmentsByMessage[r.messageId]
-                        : undefined
-                    }
-                  />
+                  <Fragment key={r.id}>
+                    {r.id === firstUnseenId && <NewMessagesDivider />}
+                    <motion.div
+                      initial={arrivedReplyIds.has(r.id) ? ARRIVE_FROM : false}
+                      animate={ARRIVE_TO}
+                      transition={ARRIVE_SPRING}
+                    >
+                      <Post
+                        username={r.slackUser.username}
+                        message={r.message}
+                        slackId={r.slackUserId}
+                        op={ticket.slackUserId === r.slackUserId}
+                        mine={signedInUser?.id === r.slackUserId}
+                        isHelper={r.slackUser.programs.some(
+                          (p) => p.id === programId,
+                        )}
+                        dateCreated={r.dateCreated}
+                        programId={ticket.programId}
+                        attachments={
+                          r.messageId
+                            ? attachmentsByMessage[r.messageId]
+                            : undefined
+                        }
+                      />
+                    </motion.div>
+                  </Fragment>
                 );
               })}
+              {pendingMessages
+                .filter((p) => p.ticketId === id)
+                .map((p) => (
+                  <motion.div
+                    key={p.id}
+                    initial={ARRIVE_FROM}
+                    animate={ARRIVE_TO}
+                    transition={ARRIVE_SPRING}
+                  >
+                    <Post
+                      username={signedInUser?.username ?? ""}
+                      message={p.text}
+                      slackId={signedInUser?.id ?? ""}
+                      internal={p.internal}
+                      mine
+                      dateCreated={p.dateCreated}
+                      programId={p.programId}
+                      pending
+                    />
+                  </motion.div>
+                ))}
+              {unseenCount > 0 && (
+                <div className="sticky bottom-4 flex justify-center">
+                  <Button size="sm" className="shadow-md" onClick={jumpToLatestReply}>
+                    <ArrowDownIcon />
+                    {unseenCount} new {unseenCount === 1 ? "message" : "messages"}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
           {isHelper && signedInUser && allowReply && (
@@ -961,7 +1159,7 @@ export default function TicketUI({
                       onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                           e.preventDefault();
-                          if (message.length > 0 && !sending) {
+                          if (message.length > 0) {
                             handlePostMessage();
                           }
                         }
@@ -969,15 +1167,9 @@ export default function TicketUI({
                     />
                     <Button
                       onClick={handlePostMessage}
-                      isPending={sending}
                       isDisabled={message.length === 0}
                     >
-                      {sending ? (
-                        <>
-                          <Spinner color="current" />
-                          {internalNote ? "Adding..." : "Sending..."}
-                        </>
-                      ) : internalNote ? (
+                      {internalNote ? (
                         <>
                           <PlusIcon />
                           Add note
@@ -990,7 +1182,7 @@ export default function TicketUI({
                       )}
                     </Button>
                   </div>
-                  <Checkbox isSelected={internalNote} onChange={setInternalNote}>
+                  <Checkbox isSelected={internalNote} onChange={setInternalNote} variant="secondary">
                     <Checkbox.Content>
                       <Checkbox.Control>
                         <Checkbox.Indicator />

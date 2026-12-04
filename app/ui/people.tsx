@@ -116,49 +116,56 @@ export default function PeopleUI({
   }
 
   return (
-    <div>
-      <Modal>
-        <Button>
-          <PlusIcon />
-          Add helper
-        </Button>
-        <Modal.Backdrop>
-          <Modal.Container>
-            <Modal.Dialog>
-              <Modal.CloseTrigger />
-              <Modal.Header>
-                <Modal.Heading>Add helper to {program.name}</Modal.Heading>
-              </Modal.Header>
-              <Modal.Body>
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="programName">
-                    Enter the Slack ID of the user you want to add
-                  </Label>
-                  <p className="text-muted">
-                    Get this by going to #what-is-my-slack-id or go to the Slack
-                    profile, clicking on the 3 dots, and clicking &quot;Copy
-                    member ID&quot;
-                  </p>
-                  <Input
-                    type="text"
-                    id="programName"
-                    variant="secondary"
-                    value={slackId}
-                    onChange={(e) => setSlackId(e.target.value)}
-                    className="font-mono"
-                  />
-                </div>
-              </Modal.Body>
-              <Modal.Footer>
-                <Button slot="close" onClick={handleAddUserAsHelper}>
-                  <PlusIcon />
-                  Add
-                </Button>
-              </Modal.Footer>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
-      </Modal>
+    <div className="flex gap-2 flex-col px-4 py-2">
+      <div className="flex justify-between">
+        <div className="flex gap-4 items-center ">
+          <UserIcon width={32} />
+          <p className="font-bold text-2xl">People</p>
+        </div>
+        <Modal>
+          <Button>
+            <PlusIcon />
+            Add helper
+          </Button>
+          <Modal.Backdrop>
+            <Modal.Container>
+              <Modal.Dialog>
+                <Modal.CloseTrigger />
+                <Modal.Header>
+                  <Modal.Heading>Add helper to {program.name}</Modal.Heading>
+                </Modal.Header>
+                <Modal.Body>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="programName">
+                      Enter the Slack ID of the user you want to add
+                    </Label>
+                    <p className="text-muted">
+                      Get this by going to #what-is-my-slack-id or go to the
+                      Slack profile, clicking on the 3 dots, and clicking
+                      &quot;Copy member ID&quot;
+                    </p>
+                    <Input
+                      type="text"
+                      id="programName"
+                      variant="secondary"
+                      value={slackId}
+                      onChange={(e) => setSlackId(e.target.value)}
+                      className="font-mono"
+                    />
+                  </div>
+                </Modal.Body>
+                <Modal.Footer>
+                  <Button slot="close" onClick={handleAddUserAsHelper}>
+                    <PlusIcon />
+                    Add
+                  </Button>
+                </Modal.Footer>
+              </Modal.Dialog>
+            </Modal.Container>
+          </Modal.Backdrop>
+        </Modal>
+      </div>
+
       <Table>
         <Table.ScrollContainer className="max-h-96">
           <Table.Content aria-label="Assigned tickets">

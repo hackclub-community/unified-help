@@ -1,8 +1,9 @@
-import { Avatar, Chip } from "@heroui/react";
+import { Avatar, Chip, Spinner } from "@heroui/react";
 import Link from "next/link";
 import { FileIcon } from "lucide-react";
 import SlackMessage from "./slack-message";
 import { SlackAttachment } from "../lib/types";
+import { timeAgo } from "../lib/tools";
 
 function safeExternalHref(url: string): string {
   try {
@@ -10,25 +11,6 @@ function safeExternalHref(url: string): string {
   } catch {
     return "#";
   }
-}
-
-function timeAgo(date: Date): string {
-  const seconds = Math.round((date.getTime() - Date.now()) / 1000);
-  const units: [Intl.RelativeTimeFormatUnit, number][] = [
-    ["year", 31536000],
-    ["month", 2592000],
-    ["week", 604800],
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  for (const [unit, secs] of units) {
-    if (Math.abs(seconds) >= secs) {
-      return rtf.format(Math.round(seconds / secs), unit);
-    }
-  }
-  return rtf.format(seconds, "second");
 }
 
 export default function Post({
@@ -42,6 +24,7 @@ export default function Post({
   dateCreated,
   programId,
   attachments,
+  pending = false,
 }: {
   username: string;
   message: string;
@@ -53,6 +36,7 @@ export default function Post({
   dateCreated: Date;
   programId: string;
   attachments?: SlackAttachment[];
+  pending?: boolean;
 }) {
   const alignRight = mine;
   const profileHref = `/profile/${slackId}/program/${programId}`;
@@ -60,11 +44,11 @@ export default function Post({
 
   const bubble = (
     <div
-      className={`flex min-w-0 max-w-full flex-col gap-2 break-words rounded-3xl px-4 py-3 ${
+      className={`flex min-w-0 max-w-full flex-col gap-2 break-words rounded-3xl px-4 py-3 transition-opacity ${
         alignRight
           ? "bg-accent text-accent-foreground"
           : "bg-default text-default-foreground"
-      } ${internal ? "border-2 border-dashed border-muted" : ""}`}
+      } ${internal ? "border-2 border-dashed border-muted" : ""} ${pending ? "opacity-70" : ""}`}
     >
       <SlackMessage text={message} />
       {attachments && attachments.length > 0 && (
@@ -137,9 +121,16 @@ export default function Post({
         </Chip>
       )}
       {internal && <Chip>Internal note</Chip>}
-      <time dateTime={date.toISOString()} title={date.toLocaleString()}>
-        {timeAgo(date)}
-      </time>
+      {pending ? (
+        <span className="flex items-center gap-1 animate-pulse">
+          <Spinner size="sm" color="current" />
+          Sending...
+        </span>
+      ) : (
+        <time dateTime={date.toISOString()} title={date.toLocaleString()}>
+          {timeAgo(date)}
+        </time>
+      )}
     </div>
   );
 

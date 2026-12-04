@@ -7,6 +7,7 @@
 import { Fragment, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
+import { Skeleton } from "@heroui/react";
 import {
   resolveSlackUser,
   resolveSlackChannel,
@@ -147,19 +148,19 @@ function useResolvedEntities(text: string) {
       await Promise.all([
         Promise.all(
           missingUserIds.map(async (id) => {
-            const resolved = await resolveSlackUser(id);
+            const resolved = await resolveSlackUser(id).catch(() => null);
             userCache[id] = resolved;
           }),
         ),
         Promise.all(
           missingChannelIds.map(async (id) => {
-            const resolved = await resolveSlackChannel(id);
+            const resolved = await resolveSlackChannel(id).catch(() => null);
             channelCache[id] = resolved;
           }),
         ),
         Promise.all(
           missingEmojiNames.map(async (name) => {
-            const resolved = await resolveSlackEmoji(name);
+            const resolved = await resolveSlackEmoji(name).catch(() => null);
             emojiCache[name] = resolved;
           }),
         ),
@@ -290,7 +291,18 @@ function parseSlackText(
       render: (m, key) => {
         const id = m[1];
         const fallback = m[2] ?? id;
-        const channel = resolvedChannels[id] ?? getCachedChannel(id);
+        const channel =
+          resolvedChannels[id] !== undefined
+            ? resolvedChannels[id]
+            : getCachedChannel(id);
+        if (channel === undefined) {
+          return (
+            <Skeleton
+              key={key}
+              className="inline-block align-middle h-4 w-24 rounded-md"
+            />
+          );
+        }
         return (
           <span className="inline-flex items-center gap-1">
             <a
@@ -344,7 +356,18 @@ function parseSlackText(
       re: /:([a-z0-9_+\-]+):/,
       render: (m, key) => {
         const name = m[1];
-        const emoji = resolvedEmojis[name] ?? getCachedEmoji(name);
+        const emoji =
+          resolvedEmojis[name] !== undefined
+            ? resolvedEmojis[name]
+            : getCachedEmoji(name);
+        if (emoji === undefined) {
+          return (
+            <Skeleton
+              key={key}
+              className="inline-block align-middle size-5 rounded-sm"
+            />
+          );
+        }
         if (emoji?.url) {
           return (
             // eslint-disable-next-line @next/next/no-img-element

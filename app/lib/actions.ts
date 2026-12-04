@@ -605,7 +605,7 @@ export async function connectTag(
   });
   if (!ticket || ticket.programId !== programId)
     throw new Error("unauthorized");
-  const t = await prisma.ticket.update({
+await prisma.ticket.update({
     where: {
       id: ticketId,
     },
@@ -617,7 +617,6 @@ export async function connectTag(
       },
     },
   });
-  revalidatePath(`/dashboard/programs/${t.programId}/ticket/${t.id}`);
 }
 export async function disconnectTag(
   tagId: string,
@@ -633,7 +632,7 @@ export async function disconnectTag(
   });
   if (!ticket || ticket.programId !== programId)
     throw new Error("unauthorized");
-  const t = await prisma.ticket.update({
+  await prisma.ticket.update({
     where: {
       id: ticketId,
     },
@@ -645,7 +644,6 @@ export async function disconnectTag(
       },
     },
   });
-  revalidatePath(`/dashboard/programs/${t.programId}/ticket/${t.id}`);
 }
 export async function assignTicketToHelper(
   ticketId: string,
@@ -712,7 +710,6 @@ export async function assignTicketToHelper(
     }
   }
 
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function unassignTicketUser(
   ticketId: string,
@@ -750,7 +747,6 @@ export async function unassignTicketUser(
     },
   });
 
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function reindexTicket(ticketId: string, programId: string) {
   // this was ai generated as this is an admin-only feature
@@ -792,7 +788,6 @@ export async function reindexTicket(ticketId: string, programId: string) {
     if (body && typeof body.error === "string") throw new Error(body.error);
     throw new Error("Could not reindex ticket");
   }
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function indexThread(ticketId: string, programId: string) {
   await throwIfNoAuth();
@@ -825,7 +820,6 @@ export async function indexThread(ticketId: string, programId: string) {
     if (body && typeof body.error === "string") throw new Error(body.error);
     throw new Error("Could not index thread");
   }
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function replyToTicket(
   ticketId: string,
@@ -991,7 +985,6 @@ export async function replyToTicket(
       },
     });
   }
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function resolveTicket(ticketId: string) {
   await throwIfNoAuth();
@@ -1074,7 +1067,6 @@ export async function resolveTicket(ticketId: string) {
     ticket.programId,
   );
 
-  revalidatePath(`/dashboard/programs/${ticket.programId}/ticket/${ticketId}`);
 }
 
 export async function resolveTicketWithMacro(
@@ -1099,7 +1091,6 @@ export async function resolveTicketWithMacro(
       "x-api-key": process.env["SCRAPER_API_KEY"]!,
     },
   });
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 
 export async function reopenTicket(ticketId: string) {
@@ -1183,7 +1174,6 @@ export async function reopenTicket(ticketId: string) {
     ticket.programId,
   );
 
-  revalidatePath(`/dashboard/programs/${ticket.programId}/ticket/${ticketId}`);
 }
 
 export async function postINote(
@@ -1214,7 +1204,6 @@ export async function postINote(
       message: message,
     },
   });
-  revalidatePath(`/dashboard/programs/${programId}/ticket/${ticketId}`);
 }
 export async function deleteProgram(programId: string) {
   await throwIfNoAuth();

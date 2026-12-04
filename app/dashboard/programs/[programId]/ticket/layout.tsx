@@ -45,6 +45,7 @@ import {
   ChevronUpIcon,
   CircleCheckIcon,
   CircleIcon,
+  FilterIcon,
   InboxIcon,
   UserRoundIcon,
   UserRoundXIcon,
@@ -128,6 +129,14 @@ export default function RootLayout({
   const isLocked = tab !== "all";
   const isFirstLoad = useRef(true);
   const previousData = useRef<ProgramTicketsResponse | null>(null);
+  // tickets that appeared since the last list reset, and new replies per ticket, until the ticket is opened
+  const [newTicketIds, setNewTicketIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [unreadReplies, setUnreadReplies] = useState<Record<string, number>>(
+    {},
+  );
+  const openTicketId = params.ticketId as string | undefined;
   const router = useRouter();
   const { width: listWidth, handleProps: listResizeHandleProps } =
     useResizableWidth({
@@ -234,6 +243,25 @@ export default function RootLayout({
         const newContent = newData.tickets.filter(
           (t) => !previousData.current?.tickets.some((p) => p.id === t.id),
         );
+        setNewTicketIds(
+          (prev) => new Set([...prev, ...newContent.map((t) => t.id)]),
+        );
+        const replyGains = newData.tickets.flatMap((t) => {
+          const before = previousData.current?.tickets.find(
+            (p) => p.id === t.id,
+          );
+          const gained = before ? t._count.replies - before._count.replies : 0;
+          return gained > 0 ? [[t.id, gained] as const] : [];
+        });
+        if (replyGains.length > 0) {
+          setUnreadReplies((prev) => {
+            const next = { ...prev };
+            for (const [id, gained] of replyGains) {
+              next[id] = (next[id] ?? 0) + gained;
+            }
+            return next;
+          });
+        }
         if (Notification.permission === "granted") {
           const messages = newContent.filter(
             (m) =>
@@ -277,6 +305,19 @@ export default function RootLayout({
       previousData.current = newData;
     },
   });
+
+  // opening a ticket clears its indicators
+  if (
+    openTicketId &&
+    (newTicketIds.has(openTicketId) || openTicketId in unreadReplies)
+  ) {
+    const nextNewTicketIds = new Set(newTicketIds);
+    nextNewTicketIds.delete(openTicketId);
+    const nextUnreadReplies = { ...unreadReplies };
+    delete nextUnreadReplies[openTicketId];
+    setNewTicketIds(nextNewTicketIds);
+    setUnreadReplies(nextUnreadReplies);
+  }
 
   const handleSearch = useDebouncedCallback(() => {
     setSearchTermDebounced(searchTerm);
@@ -353,7 +394,9 @@ export default function RootLayout({
         <div className="@container bg-background px-4 py-2 flex flex-col gap-1 sticky top-0 z-10">
           <Tabs
             selectedKey={tab}
-            onSelectionChange={(key) => handleChangeTab(String(key) as TicketTab)}
+            onSelectionChange={(key) =>
+              handleChangeTab(String(key) as TicketTab)
+            }
             className="w-full"
           >
             <Tabs.ListContainer>
@@ -399,13 +442,8 @@ export default function RootLayout({
                 <SearchField.ClearButton />
               </SearchField.Group>
             </SearchField>
-            <ToggleButton isSelected={showFilters} onChange={setShowFilters}>
-              {showFilters ? (
-                <ChevronUpIcon width={16} />
-              ) : (
-                <ChevronDownIcon width={16} />
-              )}
-              Filters
+            <ToggleButton isSelected={showFilters} onChange={setShowFilters} isIconOnly>
+              <FilterIcon />
             </ToggleButton>
           </div>
           {showFilters && (
@@ -674,6 +712,8 @@ export default function RootLayout({
               const created = new Date(ticket.dateCreated);
               const isToday =
                 created.toDateString() === new Date().toDateString();
+              const isNewTicket = newTicketIds.has(ticket.id);
+              const unread = unreadReplies[ticket.id] ?? 0;
               return (
                 <Link
                   href={`/dashboard/programs/${ticket.programId}/ticket/${ticket.id}`}
@@ -682,7 +722,7 @@ export default function RootLayout({
                   className="block rounded-3xl"
                 >
                   <Card
-                    className={`p-4 gap-3 flex-row items-start rounded-3xl shadow-sm transition-colors hover:bg-accent-soft-hover ${params.ticketId === ticket.id ? "bg-accent-soft" : ""}`}
+                    className={`p-4 gap-3 flex-row items-start rounded-3xl shadow-sm transition-colors hover:bg-accent-soft-hover ${params.ticketId === ticket.id ? "bg-accent-soft" : ""} ${isNewTicket ? "animate-arrive" : ""}`}
                   >
                     <Avatar size="sm" className="size-6 shrink-0">
                       <Avatar.Image
@@ -723,14 +763,21 @@ export default function RootLayout({
                         </div>
                       )}
                     </div>
-                    <span className="font-medium text-muted shrink-0 whitespace-nowrap">
-                      {isToday
-                        ? created.toLocaleTimeString([], {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })
-                        : created.toLocaleDateString()}
-                    </span>
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span className="font-medium text-muted whitespace-nowrap">
+                        {isToday
+                          ? created.toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })
+                          : created.toLocaleDateString()}
+                      </span>
+                      {(isNewTicket || unread > 0) && (
+                        <Chip size="sm" color="accent" variant="primary">
+                          {isNewTicket ? "New" : `${unread} new`}
+                        </Chip>
+                      )}
+                    </div>
                   </Card>
                 </Link>
               );
