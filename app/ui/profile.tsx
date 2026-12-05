@@ -8,6 +8,7 @@ import {
   Input,
   Key,
   ListBox,
+  Skeleton,
   Tabs,
 } from "@heroui/react";
 import {
@@ -361,6 +362,103 @@ export default function ProfileUI({
           <TicketTable tickets={repliedTickets} />
         </Tabs.Panel>
       </Tabs>
+    </div>
+  );
+}
+
+function StatCardSkeleton() {
+  return (
+    <Card className="basis-50 grow shrink relative">
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-4 w-32 rounded-md" />
+        <Skeleton className="h-9 w-16 rounded-md" />
+      </div>
+    </Card>
+  );
+}
+
+export function ProfileSkeleton() {
+  return (
+    <div className="flex flex-col gap-6 p-4 flex-1 min-h-0 overflow-y-auto">
+      <div className="flex justify-between top-0">
+        <div className="flex gap-4 items-center">
+          <Skeleton className="size-16 rounded-full shrink-0" />
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-7 w-48 rounded-md" />
+            <Skeleton className="h-4 w-96 max-w-full rounded-md" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-36 rounded-md" />
+      </div>
+
+      <div className="flex flex-row items-center justify-between">
+        <Skeleton className="h-5 w-64 rounded-md" />
+        <div className="flex flex-row gap-2 items-center">
+          <Skeleton className="h-4 w-16 rounded-md" />
+          <Skeleton className="h-10 w-56 rounded-md" />
+        </div>
+      </div>
+
+      <div className="flex flex-row gap-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <StatCardSkeleton key={i} />
+        ))}
+      </div>
+      <div className="flex flex-row gap-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <StatCardSkeleton key={i} />
+        ))}
+      </div>
+
+      <div className="flex flex-row gap-2">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <Card key={i} className="grow shrink basis-0">
+            <div className="flex flex-col gap-2">
+              <Skeleton className="h-6 w-56 rounded-md" />
+              <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+              <Skeleton className="h-64 w-full rounded-md" />
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-6 w-56 rounded-md" />
+          <Skeleton className="h-4 w-80 max-w-full rounded-md" />
+          <Skeleton className="h-64 w-full rounded-md" />
+        </div>
+      </Card>
+
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-row gap-2">
+          <Skeleton className="h-9 w-56 rounded-md" />
+          <Skeleton className="h-9 w-32 rounded-md" />
+          <Skeleton className="h-9 w-32 rounded-md" />
+        </div>
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
+            <Skeleton className="h-4 w-24 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
+            <Skeleton className="h-4 w-12 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded-md" />
+          </div>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
+            >
+              <div className="flex items-center gap-2">
+                <Skeleton className="size-8 rounded-full shrink-0" />
+                <Skeleton className="h-4 w-32 rounded-md" />
+              </div>
+              <Skeleton className="h-4 w-28 rounded-md" />
+              <Skeleton className="h-4 w-24 rounded-md" />
+              <Skeleton className="h-4 w-20 rounded-md" />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -98,7 +98,7 @@ export default function ProgramLeaderboard({
     setUsersPage(1);
   }
 
-  if ((!users || usersIsLoading) && !usersError) {
+  if (!users && !usersError) {
     return <ProgramLeaderboardSkeleton isAll={isAll} />;
   }
 
@@ -221,15 +221,19 @@ export default function ProgramLeaderboard({
             </Alert.Content>
           </Alert>
         )}
-        {users && (
-          <UsersTable
-            users={users.users}
-            programId={isAll ? undefined : programId}
-            sortDescriptor={userSortDescriptor}
-            setSortDescriptor={handleSetUserSortDescriptor}
-            height={120}
-            rankStart={startUserItem}
-          />
+        {usersIsLoading ? (
+          <LeaderboardTableSkeleton />
+        ) : (
+          users && (
+            <UsersTable
+              users={users.users}
+              programId={isAll ? undefined : programId}
+              sortDescriptor={userSortDescriptor}
+              setSortDescriptor={handleSetUserSortDescriptor}
+              height={120}
+              rankStart={startUserItem}
+            />
+          )
         )}
       </div>
     </div>
@@ -260,32 +264,38 @@ export function ProgramLeaderboardSkeleton({
           <Skeleton className="h-8 w-20 rounded-md" />
         </div>
       </div>
-      <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
-          <Skeleton className="h-4 w-10 rounded-md" />
-          <Skeleton className="h-4 w-24 rounded-md" />
-          <Skeleton className="h-4 w-16 rounded-md" />
-          <Skeleton className="h-4 w-16 rounded-md" />
-          <Skeleton className="h-4 w-16 rounded-md" />
-          <Skeleton className="h-4 w-16 rounded-md" />
-        </div>
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center"
-          >
-            <Skeleton className="h-4 w-6 rounded-md" />
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-8 rounded-full shrink-0" />
-              <Skeleton className="h-4 w-32 rounded-md" />
-            </div>
-            <Skeleton className="h-4 w-20 rounded-md" />
-            <Skeleton className="h-4 w-8 rounded-md" />
-            <Skeleton className="h-4 w-8 rounded-md" />
-            <Skeleton className="h-4 w-8 rounded-md" />
-          </div>
-        ))}
+      <LeaderboardTableSkeleton />
+    </div>
+  );
+}
+
+export function LeaderboardTableSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
+        <Skeleton className="h-4 w-10 rounded-md" />
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="h-4 w-16 rounded-md" />
+        <Skeleton className="h-4 w-16 rounded-md" />
+        <Skeleton className="h-4 w-16 rounded-md" />
+        <Skeleton className="h-4 w-16 rounded-md" />
       </div>
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div
+          key={i}
+          className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center"
+        >
+          <Skeleton className="h-4 w-6 rounded-md" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8 rounded-full shrink-0" />
+            <Skeleton className="h-4 w-32 rounded-md" />
+          </div>
+          <Skeleton className="h-4 w-20 rounded-md" />
+          <Skeleton className="h-4 w-8 rounded-md" />
+          <Skeleton className="h-4 w-8 rounded-md" />
+          <Skeleton className="h-4 w-8 rounded-md" />
+        </div>
+      ))}
     </div>
   );
 }

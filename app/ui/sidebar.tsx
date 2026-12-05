@@ -33,15 +33,43 @@ import {
   MoonIcon,
   PodiumIcon,
   RocketIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
   SettingsIcon,
   SunIcon,
   UsersRoundIcon,
 } from "lucide-react";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
+
+const SIDEBAR_COLLAPSED_KEY = "dashboard-sidebar-collapsed";
+const COLLAPSED_WIDTH = 56;
+const collapsedListeners = new Set<() => void>();
+
+function subscribeCollapsed(onChange: () => void) {
+  collapsedListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    collapsedListeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function useSidebarCollapsed() {
+  const collapsed = useSyncExternalStore(
+    subscribeCollapsed,
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true",
+    () => false,
+  );
+  const toggle = () => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(!collapsed));
+    collapsedListeners.forEach((listener) => listener());
+  };
+  return [collapsed, toggle] as const;
+}
 
 export default function Sidebar({
   programId,
@@ -76,6 +104,9 @@ export default function Sidebar({
       : null,
     fetcher,
   );
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  const [isAnimating, setIsAnimating] = useState(false);
+  const animationTimer = useRef<number | undefined>(undefined);
   const asideRef = useRef<HTMLElement>(null);
   const { width, handleProps } = useResizableWidth({
     storageKey: "dashboard-sidebar-width",
@@ -145,8 +176,14 @@ export default function Sidebar({
     <>
       <aside
         ref={asideRef}
-        style={width === null ? undefined : { width }}
-        className="flex w-58.75 shrink-0 min-h-0 flex-col justify-between gap-2 p-2 bg-background"
+        style={
+          collapsed
+            ? { width: COLLAPSED_WIDTH }
+            : width === null
+              ? undefined
+              : { width }
+        }
+        className={`flex w-58.75 shrink-0 min-h-0 flex-col justify-between gap-2 p-2 bg-background ${isAnimating ? "transition-[width] duration-300 ease-out motion-reduce:transition-none" : ""}`}
       >
         <div className="relative overflow-hidden">
           <AnimatePresence initial={false} custom={direction} mode="popLayout">
@@ -164,7 +201,9 @@ export default function Sidebar({
               transition={{ duration: 0.25, ease: "easeOut" }}
               className="flex flex-col gap-2.5"
             >
-              <div className="flex items-center gap-1">
+              <div
+                className={`flex items-center gap-1 ${collapsed ? "flex-col" : ""}`}
+              >
                 <Button
                   isIconOnly
                   variant="secondary"
@@ -183,6 +222,7 @@ export default function Sidebar({
                     />
                   )}
                 </Button>
+                {!collapsed && (
                 <Select
                   aria-label="Select program"
                   className="min-w-0 flex-1"
@@ -222,8 +262,31 @@ export default function Sidebar({
                     </ListBox>
                   </Select.Popover>
                 </Select>
+                )}
+                <Button
+                  isIconOnly
+                  variant="ghost"
+                  size="sm"
+                  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  onPress={() => {
+                    setIsAnimating(true);
+                    toggleCollapsed();
+                    window.clearTimeout(animationTimer.current);
+                    animationTimer.current = window.setTimeout(
+                      () => setIsAnimating(false),
+                      300,
+                    );
+                  }}
+                >
+                  {collapsed ? (
+                    <PanelLeftOpenIcon size={16} />
+                  ) : (
+                    <PanelLeftCloseIcon size={16} />
+                  )}
+                </Button>
               </div>
 
+              {!collapsed && (
               <SearchField
                 name="sidebar-search"
                 fullWidth
@@ -251,6 +314,7 @@ export default function Sidebar({
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
+              )}
 
               <nav className="flex flex-col gap-2.5">
                 {navItems.map((item) => {
@@ -262,14 +326,24 @@ export default function Sidebar({
                     <Button
                       key={item.label}
                       fullWidth
+                      isIconOnly={collapsed}
+                      aria-label={collapsed ? item.label : undefined}
                       variant={isActive ? "primary" : "ghost"}
-                      className={`justify-start px-4 font-medium ${isActive ? "rounded-lg" : "rounded-3xl text-muted"}`}
+                      className={
+                        collapsed
+                          ? `rounded-lg ${isActive ? "" : "text-muted"}`
+                          : `justify-start px-4 font-medium ${isActive ? "rounded-lg" : "rounded-3xl text-muted"}`
+                      }
                       onPress={() => router.push(item.href)}
                     >
                       {item.icon}
-                      <span className="flex-1 text-left">{item.label}</span>
-                      {item.count !== undefined && (
-                        <span className="font-bold">{item.count}</span>
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 text-left">{item.label}</span>
+                          {item.count !== undefined && (
+                            <span className="font-bold">{item.count}</span>
+                          )}
+                        </>
                       )}
                     </Button>
                   );
@@ -284,7 +358,12 @@ export default function Sidebar({
             <Button
               fullWidth
               variant="ghost"
-              className="h-16 justify-start rounded-3xl px-4"
+              aria-label={collapsed ? "Account menu" : undefined}
+              className={
+                collapsed
+                  ? "h-16 justify-center rounded-3xl px-0"
+                  : "h-16 justify-start rounded-3xl px-4"
+              }
             >
               <Avatar size="sm" className="size-6">
                 <Avatar.Image
@@ -295,24 +374,28 @@ export default function Sidebar({
                   {(user?.slackUser?.username ?? "").substring(0, 1)}
                 </Avatar.Fallback>
               </Avatar>
-              <div className="flex flex-col gap-0.5 text-left font-medium">
-                <p>{user?.slackUser?.username ?? ""}</p>
-                <p className="text-muted">
-                  {user?.isAdmin
-                    ? "Admin account"
-                    : isHQ
-                      ? "HQ account"
-                      : "My account"}
-                </p>
-              </div>
-              <Chip
-                color="danger"
-                size="sm"
-                variant="primary"
-                className="ml-auto"
-              >
-                1
-              </Chip>
+              {!collapsed && (
+                <>
+                  <div className="flex flex-col gap-0.5 text-left font-medium">
+                    <p>{user?.slackUser?.username ?? ""}</p>
+                    <p className="text-muted">
+                      {user?.isAdmin
+                        ? "Admin account"
+                        : isHQ
+                          ? "HQ account"
+                          : "My account"}
+                    </p>
+                  </div>
+                  <Chip
+                    color="danger"
+                    size="sm"
+                    variant="primary"
+                    className="ml-auto"
+                  >
+                    1
+                  </Chip>
+                </>
+              )}
             </Button>
             <Dropdown.Popover placement="top start">
               <Dropdown.Menu
@@ -378,14 +461,16 @@ export default function Sidebar({
           </Dropdown>
         )}
       </aside>
-      <div
-        {...handleProps}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize dashboard sidebar"
-        tabIndex={0}
-        className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
-      />
+      {!collapsed && (
+        <div
+          {...handleProps}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize dashboard sidebar"
+          tabIndex={0}
+          className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
+        />
+      )}
     </>
   );
 }
