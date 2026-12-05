@@ -825,7 +825,6 @@ export async function replyToTicket(
   ticketId: string,
   programId: string,
   message: string,
-  enableCtx: boolean,
 ) {
   if (message.length === 0) throw new Error("Message is too short");
 
@@ -945,11 +944,7 @@ export async function replyToTicket(
     tokenRes.accessToken,
     ticket.messageId,
     ticket.program.channelId,
-    r.slackUser.id,
     message,
-    enableCtx,
-    programId,
-    ticketId,
   );
 
   r = await prisma.reply.update({

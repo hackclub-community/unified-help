@@ -230,11 +230,6 @@ export default function TicketUI({
   // Chains sends so they reach the server one at a time, in the order they were sent.
   const sendQueue = useRef<Promise<void>>(Promise.resolve());
   const activeTicketId = useRef(id);
-  const [ctx, setCtx] = useState(() => {
-    if (typeof window === "undefined") return true; // this useState was ai generated
-    const stored = localStorage.getItem("ticket-attribution-enabled");
-    return stored === null ? true : stored === "true";
-  });
   const [internalNote, setInternalNote] = useState(false);
   const [linkingSlack, setLinkingSlack] = useState(false);
   const [reindexing, setReindexing] = useState(false);
@@ -246,10 +241,6 @@ export default function TicketUI({
       revalidateOnFocus: false,
     },
   );
-
-  useEffect(() => {
-    localStorage.setItem("ticket-attribution-enabled", String(ctx));
-  }, [ctx]);
 
   useEffect(() => {
     activeTicketId.current = id;
@@ -402,14 +393,11 @@ export default function TicketUI({
     }
     setMessage("");
     sendQueue.current = sendQueue.current.then(() =>
-      sendPendingMessage(pending, ctx),
+      sendPendingMessage(pending),
     );
   }
 
-  async function sendPendingMessage(
-    pending: PendingMessage,
-    attribute: boolean,
-  ) {
+  async function sendPendingMessage(pending: PendingMessage) {
     try {
       if (pending.internal) {
         await postINote(pending.ticketId, pending.programId, pending.text);
@@ -422,7 +410,6 @@ export default function TicketUI({
           pending.ticketId,
           pending.programId,
           pending.text,
-          attribute,
         );
         toast(
           "This message has been posted. It may take some time to update.",

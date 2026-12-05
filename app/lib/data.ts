@@ -352,6 +352,54 @@ export async function getProgramReplyActivity(
   });
   return bucketReplyActivity(replies, oldest, newest);
 }
+export async function getProgramTicketDistribution(oldest: Date, newest: Date) {
+  await throwIfNoAuth();
+  const counts = await prisma.ticket.groupBy({
+    by: ["programId", "status"],
+    where: {
+      dateCreated: { gte: oldest, lte: newest },
+    },
+    _count: { _all: true },
+  });
+  const programs = await prisma.program.findMany({
+    select: { id: true, name: true, logo: true },
+  });
+  const byId = new Map(programs.map((p) => [p.id, p]));
+  const rows = new Map<
+    string,
+    {
+      programId: string;
+      name: string;
+      logo: string | null;
+      tickets: number;
+      open: number;
+      assigned: number;
+      resolved: number;
+    }
+  >();
+  for (const c of counts) {
+    let row = rows.get(c.programId);
+    if (!row) {
+      const program = byId.get(c.programId);
+      row = {
+        programId: c.programId,
+        name: program?.name ?? "Unknown program",
+        logo: program?.logo ?? null,
+        tickets: 0,
+        open: 0,
+        assigned: 0,
+        resolved: 0,
+      };
+      rows.set(c.programId, row);
+    }
+    const n = c._count._all;
+    row.tickets += n;
+    if (c.status === 0) row.open += n;
+    else if (c.status === 1) row.assigned += n;
+    else if (c.status === 2) row.resolved += n;
+  }
+  return Array.from(rows.values()).sort((a, b) => b.tickets - a.tickets);
+}
 export async function getUser(id: string) {
   await throwIfNoAuth();
   return await prisma.user.findUnique({

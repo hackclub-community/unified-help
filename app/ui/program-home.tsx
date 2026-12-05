@@ -5,6 +5,7 @@ import {
   AnswerActivity,
   HangTime,
   ProgramStatistics,
+  ProgramTicketDistribution,
   ProgramWithAssignees,
   RouteError,
   SlackUserWithStats,
@@ -23,6 +24,7 @@ import {
   Label,
   RangeCalendar,
   Skeleton,
+  Tooltip,
 } from "@heroui/react";
 import { ReactNode } from "react";
 import {
@@ -50,6 +52,8 @@ const STATS_COLORS = [
   "var(--color-blue-500)",
   "var(--success)",
 ];
+
+const DISTRIBUTION_STATUS_LABELS = ["Open", "Assigned", "Resolved"];
 
 const StatsCustomPie = (props: PieSectorShapeProps) => (
   <Sector {...props} fill={STATS_COLORS[props.index % STATS_COLORS.length]} />
@@ -116,6 +120,12 @@ export default function ProgramUI({ programId }: { programId: string }) {
       `/api/programs/${programId}/reply-activity/?oldest=${fStartDate}&newest=${fEndDate}`,
     fetcher,
   );
+  const { data: distribution, error: distributionError } =
+    useSWR<ProgramTicketDistribution>(
+      isAll &&
+        `/api/programs/ticket-distribution/?oldest=${fStartDate}&newest=${fEndDate}`,
+      fetcher,
+    );
 
   // A card shows its skeleton only while its data is pending. On error it falls
   // back to the existing empty/N/A state instead of loading forever.
@@ -124,6 +134,9 @@ export default function ProgramUI({ programId }: { programId: string }) {
   const hangTimeLoading = !hangTime && !hangTimeError;
   const resolveTimeLoading = !resolveTime && !resolveTimeError;
   const activityLoading = !activity && !activityError;
+  const distributionLoading = !distribution && !distributionError;
+  const distributionTotal =
+    distribution?.reduce((sum, p) => sum + p.tickets, 0) ?? 0;
 
   let statsPieData;
   if (stats) {
@@ -418,6 +431,127 @@ export default function ProgramUI({ programId }: { programId: string }) {
             </Alert.Description>
           </Alert.Content>
         </Alert>
+      )}
+
+      {isAll && (
+        <Card>
+          <div className="flex flex-col gap-2">
+            <p className="text-lg font-bold">Tickets per program</p>
+            <p className="text-muted text-sm">
+              Distribution of tickets across all programs in the selected date
+              range.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {DISTRIBUTION_STATUS_LABELS.map((label, i) => (
+                <div key={label} className="flex items-center gap-2">
+                  <span
+                    className="size-2.5 rounded-full"
+                    style={{ background: STATS_COLORS[i] }}
+                  />
+                  <span className="text-muted">{label}</span>
+                </div>
+              ))}
+            </div>
+            {distributionLoading ? (
+              <Skeleton className="w-full h-65 rounded-md" />
+            ) : distributionError ? (
+              <p className="text-muted text-sm">
+                Ticket distribution could not be loaded.
+              </p>
+            ) : !distribution?.length ? (
+              <p className="text-muted text-sm">
+                No tickets in the selected date range.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {distribution.map((program) => {
+                  const percent = distributionTotal
+                    ? (program.tickets / distributionTotal) * 100
+                    : 0;
+                  return (
+                    <div
+                      key={program.programId}
+                      className="flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-4 text-sm">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {program.logo ? (
+                            <Image
+                              src={program.logo}
+                              alt=""
+                              width={20}
+                              height={20}
+                              className="rounded-sm shrink-0"
+                            />
+                          ) : (
+                            <TicketIcon
+                              width={20}
+                              height={20}
+                              className="shrink-0 text-muted"
+                            />
+                          )}
+                          <span className="font-medium truncate">
+                            {program.name}
+                          </span>
+                        </div>
+                        <span className="text-muted shrink-0">
+                          <span className="font-bold text-foreground">
+                            {program.tickets}
+                          </span>{" "}
+                          · {percent.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div
+                        className="h-2 w-full rounded-full overflow-hidden"
+                        style={{ background: "var(--border)" }}
+                      >
+                        <div
+                          className="flex h-full rounded-full overflow-hidden"
+                          style={{ width: `${percent}%` }}
+                        >
+                          {[
+                            program.open,
+                            program.assigned,
+                            program.resolved,
+                          ].map((count, i) =>
+                            count > 0 ? (
+                              <Tooltip key={i} delay={0}>
+                                <Tooltip.Trigger
+                                  aria-label={`${DISTRIBUTION_STATUS_LABELS[i]}: ${count} tickets`}
+                                  className="h-full"
+                                  style={{
+                                    flexGrow: count,
+                                    background: STATS_COLORS[i],
+                                  }}
+                                />
+                                <Tooltip.Content showArrow>
+                                  <Tooltip.Arrow />
+                                  <div className="flex flex-col gap-0.5 px-1 py-1">
+                                    <p className="font-semibold">
+                                      {DISTRIBUTION_STATUS_LABELS[i]}
+                                    </p>
+                                    <p className="text-sm text-muted">
+                                      {count} tickets ·{" "}
+                                      {(
+                                        (count / program.tickets) *
+                                        100
+                                      ).toFixed(1)}
+                                      % of {program.name}&apos;s tickets
+                                    </p>
+                                  </div>
+                                </Tooltip.Content>
+                              </Tooltip>
+                            ) : null,
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Card>
       )}
 
       <div className="flex flex-row gap-2">

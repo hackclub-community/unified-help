@@ -188,26 +188,9 @@ export async function replyAsUser(
   userToken: string,
   threadTs: string,
   channel: string,
-  userId: string,
   message: string,
-  enableCtx: boolean,
-  programId: string,
-  ticketId: string,
 ) {
   const safeMessage = sanitize(message);
-  const safeUserId = sanitize(userId);
-  const safeProgramId = sanitize(programId);
-  const safeTicketId = sanitize(ticketId);
-
-  const ctx = {
-    type: "context",
-    elements: [
-      {
-        type: "mrkdwn",
-        text: `<@${safeUserId}> | Sent with <https://unified.help.hackclub.com|Unified Help> | <https://unified.help.hackclub.com/dashboard/programs/${safeProgramId}/tickets/${safeTicketId}|View ticket>`,
-      },
-    ],
-  };
 
   const userWeb = new WebClient(userToken);
   try {
@@ -223,7 +206,6 @@ export async function replyAsUser(
             text: safeMessage,
           },
         },
-        ...(enableCtx ? [ctx] : []),
       ],
       text: safeMessage,
       unfurl_links: false,
@@ -252,7 +234,7 @@ export async function postMessageAsResolver(
   programId: string,
 ) {
   if (nPlus) {
-    await replyToTicket(ticketId, programId, message, false);
+    await replyToTicket(ticketId, programId, message);
   } else {
     const safeMessage = sanitize(message);
     await fetch("https://slack.com/api/chat.postMessage", {
