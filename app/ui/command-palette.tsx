@@ -76,6 +76,10 @@ export default function CommandPalette({
     onOpenChange(open);
   }
 
+  function itemClass(key: string) {
+    return `rounded-xl ${currentKey === key ? "bg-accent-soft" : ""}`;
+  }
+
   function open(href: string) {
     handleOpenChange(false);
     router.push(href);
@@ -151,13 +155,7 @@ export default function CommandPalette({
               ) : (
                 <ListBox
                   aria-label="Search results"
-                  selectionMode="single"
-                  selectedKeys={currentKey ? [currentKey] : []}
-                  onSelectionChange={(selection) => {
-                    if (selection === "all") return;
-                    const [key] = selection;
-                    if (key !== undefined) setActiveKey(key);
-                  }}
+                  selectionMode="none"
                   onAction={(key) => open(hrefs.get(String(key))!)}
                   className="w-full p-0"
                 >
@@ -171,6 +169,7 @@ export default function CommandPalette({
                           key={`program:${program.id}`}
                           id={`program:${program.id}`}
                           textValue={program.name}
+                          className={itemClass(`program:${program.id}`)}
                         >
                           <Avatar size="sm" className="size-6">
                             {program.logo && (
@@ -197,6 +196,7 @@ export default function CommandPalette({
                           key={`ticket:${ticket.id}`}
                           id={`ticket:${ticket.id}`}
                           textValue={ticket.message}
+                          className={itemClass(`ticket:${ticket.id}`)}
                         >
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5 overflow-hidden">
                             <Label className="block min-w-0 truncate text-sm">
@@ -238,6 +238,7 @@ export default function CommandPalette({
                           key={`user:${user.id}`}
                           id={`user:${user.id}`}
                           textValue={user.username}
+                          className={itemClass(`user:${user.id}`)}
                         >
                           <Avatar size="sm" className="size-6">
                             <Avatar.Image
