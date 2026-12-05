@@ -28,8 +28,10 @@ export async function GET(
   const order = params.get("order") ?? "dateCreated.asc";
   const page = params.get("page");
 
-  const field = order.split(".")[0];
-  const direction = order.split(".")[1];
+  // order is either "field.direction" (global search) or a bare direction (ticket sidebar)
+  const [field, direction] = order.includes(".")
+    ? order.split(".")
+    : [undefined, order];
 
   // coded by claude
   const dir: Prisma.SortOrder = direction === "desc" ? "desc" : "asc";
@@ -42,12 +44,8 @@ export async function GET(
     resolveTime: { resolveTime: dir },
   };
 
-  // the field-based sort only applies to the global search (programId === "all");
-  // individual program pages still pass a bare direction and sort by dateCreated.
   const orderBy: Prisma.TicketOrderByWithRelationInput =
-    id === undefined
-      ? (orderByMap[field] ?? { dateCreated: "asc" })
-      : { dateCreated: order as "asc" | "desc" };
+    (field && orderByMap[field]) || { dateCreated: dir };
 
   const filters: Prisma.TicketWhereInput[] = [];
   if (searchTerm && searchTerm.length > 0) {
