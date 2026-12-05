@@ -137,6 +137,10 @@ export default function ProgramUI({ programId }: { programId: string }) {
   const distributionLoading = !distribution && !distributionError;
   const distributionTotal =
     distribution?.reduce((sum, p) => sum + p.tickets, 0) ?? 0;
+  const distributionMax = Math.max(
+    0,
+    ...(distribution?.map((p) => p.tickets) ?? []),
+  );
 
   let statsPieData;
   if (stats) {
@@ -161,8 +165,8 @@ export default function ProgramUI({ programId }: { programId: string }) {
   }
 
   return (
-    <div className="flex flex-col p-4 gap-6 w-full flex-1 min-h-0 overflow-y-auto">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-6 w-full flex-1 min-h-0 overflow-y-auto">
+      <div className="flex items-center justify-between sticky top-0 p-4 z-50 bg-background pb-2">
         {isAll && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
@@ -262,416 +266,424 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </DateRangePicker>
         </div>
       </div>
-      {infoError && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>
-              There was a problem fetching this program&apos;s information
-            </Alert.Title>
-            <Alert.Description>
-              Please try again by refreshing.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-      {info && !infoIsLoading && !info.claimed && (
-        <Alert status="warning">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>
-              This program has not been claimed by the program&apos;s organizer
-              yet
-            </Alert.Title>
-            <Alert.Description>
-              If you&apos;re an organizer, get access to replying and resolving
-              tickets, and manage your program helpers and details on Unified
-              Help by filling out the{" "}
-              <Link
-                href="https://forms.fillout.com/t/k1NNiLbTasus"
-                target="_blank"
-                className="underline"
-              >
-                Unified Help setup form
-              </Link>
-              .
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
-      <>
-        <div className="flex flex-row gap-2">
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Open tickets</p>
-              <StatNumber loading={statsLoading}>{stats?.open ?? 0}</StatNumber>
-              <CircleDashedIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Assigned tickets</p>
-              <StatNumber loading={statsLoading}>
-                {stats?.assigned ?? 0}
-              </StatNumber>
-              <CircleIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Resolved tickets</p>
-              <StatNumber loading={statsLoading}>
-                {stats?.resolved ?? 0}
-              </StatNumber>
-              <CheckIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Assigned to you</p>
-              <StatNumber loading={statsLoading}>
-                {stats?.assignedToMe ?? 0}
-              </StatNumber>
-              <UserCheckIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-        </div>
-        <div className="flex flex-row gap-2">
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Total tickets</p>
-              <StatNumber loading={statsLoading}>
-                {stats?.total ?? 0}
-              </StatNumber>
-              <TicketIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Assign time</p>
-              <StatNumber loading={hangTimeLoading}>
-                {hangTimeError
-                  ? "N/A"
-                  : hangTime?.median
-                    ? Math.round((hangTime.median / 60) * 100) / 100
-                    : 0}
-              </StatNumber>
-              <p>minutes</p>
-              {hangTimeLoading ? (
-                <Skeleton className="h-4 w-32 rounded-md" />
-              ) : (
-                <p className="text-muted text-sm">
-                  Average:{" "}
-                  {hangTime?.average
-                    ? Math.round((hangTime.average / 60) * 100) / 100
-                    : 0}{" "}
-                  min
-                </p>
-              )}
-              <ClockIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-          <Card className="basis-50 grow shrink relative">
-            <div className="flex flex-col gap-1">
-              <p className="text-muted">Resolve time</p>
-              <StatNumber loading={resolveTimeLoading}>
-                {resolveTimeError
-                  ? "N/A"
-                  : resolveTime?.median
-                    ? Math.round((resolveTime.median / 60) * 100) / 100
-                    : 0}
-              </StatNumber>
-              <p>minutes</p>
-              {resolveTimeLoading ? (
-                <Skeleton className="h-4 w-32 rounded-md" />
-              ) : (
-                <p className="text-muted text-sm">
-                  Average:{" "}
-                  {resolveTime?.average
-                    ? Math.round((resolveTime.average / 60) * 100) / 100
-                    : 0}{" "}
-                  min
-                </p>
-              )}
-              <ClockCheckIcon
-                width={64}
-                className="bottom-2 -right-2 absolute opacity-30"
-              />
-            </div>
-          </Card>
-        </div>
-      </>
-      {statsError && (
-        <Alert status="danger">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Title>
-              There was a problem fetching this program&apos;s stats
-            </Alert.Title>
-            <Alert.Description>
-              Please try again by refreshing.
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
+      <div className="p-4 flex flex-col gap-6 w-full pt-2">
+        {infoError && (
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>
+                There was a problem fetching this program&apos;s information
+              </Alert.Title>
+              <Alert.Description>
+                Please try again by refreshing.
+              </Alert.Description>
+            </Alert.Content>
+          </Alert>
+        )}
+        {info && !infoIsLoading && !info.claimed && (
+          <Alert status="warning">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>
+                This program has not been claimed by the program&apos;s
+                organizer yet
+              </Alert.Title>
+              <Alert.Description>
+                If you&apos;re an organizer, get access to replying and
+                resolving tickets, and manage your program helpers and details
+                on Unified Help by filling out the{" "}
+                <Link
+                  href="https://forms.fillout.com/t/k1NNiLbTasus"
+                  target="_blank"
+                  className="underline"
+                >
+                  Unified Help setup form
+                </Link>
+                .
+              </Alert.Description>
+            </Alert.Content>
+          </Alert>
+        )}
+        <>
+          <div className="flex flex-row gap-2">
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Open tickets</p>
+                <StatNumber loading={statsLoading}>
+                  {stats?.open ?? 0}
+                </StatNumber>
+                <CircleDashedIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Assigned tickets</p>
+                <StatNumber loading={statsLoading}>
+                  {stats?.assigned ?? 0}
+                </StatNumber>
+                <CircleIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Resolved tickets</p>
+                <StatNumber loading={statsLoading}>
+                  {stats?.resolved ?? 0}
+                </StatNumber>
+                <CheckIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Assigned to you</p>
+                <StatNumber loading={statsLoading}>
+                  {stats?.assignedToMe ?? 0}
+                </StatNumber>
+                <UserCheckIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+          </div>
+          <div className="flex flex-row gap-2">
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Total tickets</p>
+                <StatNumber loading={statsLoading}>
+                  {stats?.total ?? 0}
+                </StatNumber>
+                <TicketIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Assign time</p>
+                <StatNumber loading={hangTimeLoading}>
+                  {hangTimeError
+                    ? "N/A"
+                    : hangTime?.median
+                      ? Math.round((hangTime.median / 60) * 100) / 100
+                      : 0}
+                </StatNumber>
+                <p>minutes</p>
+                {hangTimeLoading ? (
+                  <Skeleton className="h-4 w-32 rounded-md" />
+                ) : (
+                  <p className="text-muted text-sm">
+                    Average:{" "}
+                    {hangTime?.average
+                      ? Math.round((hangTime.average / 60) * 100) / 100
+                      : 0}{" "}
+                    min
+                  </p>
+                )}
+                <ClockIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+            <Card className="basis-50 grow shrink relative">
+              <div className="flex flex-col gap-1">
+                <p className="text-muted">Resolve time</p>
+                <StatNumber loading={resolveTimeLoading}>
+                  {resolveTimeError
+                    ? "N/A"
+                    : resolveTime?.median
+                      ? Math.round((resolveTime.median / 60) * 100) / 100
+                      : 0}
+                </StatNumber>
+                <p>minutes</p>
+                {resolveTimeLoading ? (
+                  <Skeleton className="h-4 w-32 rounded-md" />
+                ) : (
+                  <p className="text-muted text-sm">
+                    Average:{" "}
+                    {resolveTime?.average
+                      ? Math.round((resolveTime.average / 60) * 100) / 100
+                      : 0}{" "}
+                    min
+                  </p>
+                )}
+                <ClockCheckIcon
+                  width={64}
+                  className="bottom-2 -right-2 absolute opacity-30"
+                />
+              </div>
+            </Card>
+          </div>
+        </>
+        {statsError && (
+          <Alert status="danger">
+            <Alert.Indicator />
+            <Alert.Content>
+              <Alert.Title>
+                There was a problem fetching this program&apos;s stats
+              </Alert.Title>
+              <Alert.Description>
+                Please try again by refreshing.
+              </Alert.Description>
+            </Alert.Content>
+          </Alert>
+        )}
 
-      {isAll && (
-        <Card>
-          <div className="flex flex-col gap-2">
-            <p className="text-lg font-bold">Tickets per program</p>
-            <p className="text-muted text-sm">
-              Distribution of tickets across all programs in the selected date
-              range.
-            </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {DISTRIBUTION_STATUS_LABELS.map((label, i) => (
-                <div key={label} className="flex items-center gap-2">
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={{ background: STATS_COLORS[i] }}
-                  />
-                  <span className="text-muted">{label}</span>
-                </div>
-              ))}
-            </div>
-            {distributionLoading ? (
-              <Skeleton className="w-full h-65 rounded-md" />
-            ) : distributionError ? (
+        {isAll && (
+          <Card>
+            <div className="flex flex-col gap-2">
+              <p className="text-lg font-bold">Tickets per program</p>
               <p className="text-muted text-sm">
-                Ticket distribution could not be loaded.
+                Distribution of tickets across all programs in the selected date
+                range.
               </p>
-            ) : !distribution?.length ? (
-              <p className="text-muted text-sm">
-                No tickets in the selected date range.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                {distribution.map((program) => {
-                  const percent = distributionTotal
-                    ? (program.tickets / distributionTotal) * 100
-                    : 0;
-                  return (
-                    <div
-                      key={program.programId}
-                      className="flex flex-col gap-1"
-                    >
-                      <div className="flex items-center justify-between gap-4 text-sm">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {program.logo ? (
-                            <Image
-                              src={program.logo}
-                              alt=""
-                              width={20}
-                              height={20}
-                              className="rounded-sm shrink-0"
-                            />
-                          ) : (
-                            <TicketIcon
-                              width={20}
-                              height={20}
-                              className="shrink-0 text-muted"
-                            />
-                          )}
-                          <span className="font-medium truncate">
-                            {program.name}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {DISTRIBUTION_STATUS_LABELS.map((label, i) => (
+                  <div key={label} className="flex items-center gap-2">
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{ background: STATS_COLORS[i] }}
+                    />
+                    <span className="text-muted">{label}</span>
+                  </div>
+                ))}
+              </div>
+              {distributionLoading ? (
+                <Skeleton className="w-full h-65 rounded-md" />
+              ) : distributionError ? (
+                <p className="text-muted text-sm">
+                  Ticket distribution could not be loaded.
+                </p>
+              ) : !distribution?.length ? (
+                <p className="text-muted text-sm">
+                  No tickets in the selected date range.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {distribution.map((program) => {
+                    const percent = distributionTotal
+                      ? (program.tickets / distributionTotal) * 100
+                      : 0;
+                    const barWidth = distributionMax
+                      ? (program.tickets / distributionMax) * 100
+                      : 0;
+                    return (
+                      <div
+                        key={program.programId}
+                        className="flex flex-col gap-1"
+                      >
+                        <div className="flex items-center justify-between gap-4 text-sm">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {program.logo ? (
+                              <Image
+                                src={program.logo}
+                                alt=""
+                                width={20}
+                                height={20}
+                                className="rounded-sm shrink-0"
+                              />
+                            ) : (
+                              <TicketIcon
+                                width={20}
+                                height={20}
+                                className="shrink-0 text-muted"
+                              />
+                            )}
+                            <span className="font-medium truncate">
+                              {program.name}
+                            </span>
+                          </div>
+                          <span className="text-muted shrink-0">
+                            <span className="font-bold text-foreground">
+                              {program.tickets}
+                            </span>{" "}
+                            · {percent.toFixed(1)}%
                           </span>
                         </div>
-                        <span className="text-muted shrink-0">
-                          <span className="font-bold text-foreground">
-                            {program.tickets}
-                          </span>{" "}
-                          · {percent.toFixed(1)}%
-                        </span>
-                      </div>
-                      <div
-                        className="h-2 w-full rounded-full overflow-hidden"
-                        style={{ background: "var(--border)" }}
-                      >
                         <div
-                          className="flex h-full rounded-full overflow-hidden"
-                          style={{ width: `${percent}%` }}
+                          className="h-2 w-full rounded-full overflow-hidden"
+                          style={{ background: "var(--border)" }}
                         >
-                          {[
-                            program.open,
-                            program.assigned,
-                            program.resolved,
-                          ].map((count, i) =>
-                            count > 0 ? (
-                              <Tooltip key={i} delay={0}>
-                                <Tooltip.Trigger
-                                  aria-label={`${DISTRIBUTION_STATUS_LABELS[i]}: ${count} tickets`}
-                                  className="h-full"
-                                  style={{
-                                    flexGrow: count,
-                                    background: STATS_COLORS[i],
-                                  }}
-                                />
-                                <Tooltip.Content showArrow>
-                                  <Tooltip.Arrow />
-                                  <div className="flex flex-col gap-0.5 px-1 py-1">
-                                    <p className="font-semibold">
-                                      {DISTRIBUTION_STATUS_LABELS[i]}
-                                    </p>
-                                    <p className="text-sm text-muted">
-                                      {count} tickets ·{" "}
-                                      {(
-                                        (count / program.tickets) *
-                                        100
-                                      ).toFixed(1)}
-                                      % of {program.name}&apos;s tickets
-                                    </p>
-                                  </div>
-                                </Tooltip.Content>
-                              </Tooltip>
-                            ) : null,
-                          )}
+                          <div
+                            className="flex h-full rounded-full overflow-hidden"
+                            style={{ width: `${barWidth}%` }}
+                          >
+                            {[
+                              program.open,
+                              program.assigned,
+                              program.resolved,
+                            ].map((count, i) =>
+                              count > 0 ? (
+                                <Tooltip key={i} delay={0}>
+                                  <Tooltip.Trigger
+                                    aria-label={`${DISTRIBUTION_STATUS_LABELS[i]}: ${count} tickets`}
+                                    className="h-full"
+                                    style={{
+                                      flexGrow: count,
+                                      background: STATS_COLORS[i],
+                                    }}
+                                  />
+                                  <Tooltip.Content showArrow>
+                                    <Tooltip.Arrow />
+                                    <div className="flex flex-col gap-0.5 px-1 py-1">
+                                      <p className="font-semibold">
+                                        {DISTRIBUTION_STATUS_LABELS[i]}
+                                      </p>
+                                      <p className="text-sm text-muted">
+                                        {count} tickets ·{" "}
+                                        {(
+                                          (count / program.tickets) *
+                                          100
+                                        ).toFixed(1)}
+                                        % of {program.name}&apos;s tickets
+                                      </p>
+                                    </div>
+                                  </Tooltip.Content>
+                                </Tooltip>
+                              ) : null,
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </Card>
-      )}
-
-      <div className="flex flex-row gap-2">
-        <Card className="grow shrink max-w-84">
-          {/* I asked Claude to make the pie chart better */}
-          <div className="flex flex-col gap-2">
-            <p className="text-lg font-bold">Ticket status breakdown</p>
-            <p className="text-muted text-sm">
-              Distribution of tickets in the selected date range.
-            </p>
-            {statsLoading ? (
-              <div className="flex justify-center">
-                <Skeleton
-                  className="w-[65%] rounded-full"
-                  style={{ aspectRatio: 1 }}
-                />
-              </div>
-            ) : (
-              <PieChart
-                style={{
-                  width: "100%",
-                  aspectRatio: 1,
-                }}
-                responsive
-              >
-                <Pie
-                  data={statsPieData}
-                  dataKey="value"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius="65%"
-                  label={({ percent }) =>
-                    percent ? `${(percent * 100).toFixed(0)}%` : ""
-                  }
-                  isAnimationActive={false}
-                  shape={StatsCustomPie}
-                />
-              </PieChart>
-            )}
-            <div className="flex flex-wrap gap-x-4 gap-y-1 min-h-5">
-              {statsLoading
-                ? [0, 1, 2].map((i) => (
-                    <Skeleton key={i} className="h-4 w-24 rounded-md" />
-                  ))
-                : statsPieData?.map((slice, i) => (
-                    <div
-                      key={slice.name}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <span
-                        className="size-2.5 rounded-full"
-                        style={{
-                          background: STATS_COLORS[i % STATS_COLORS.length],
-                        }}
-                      />
-                      <span className="text-muted">{slice.name}</span>
-                      <span className="font-bold">{slice.value}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </div>
-        </Card>
-        <Card className="grow shrink basis-0">
+          </Card>
+        )}
+
+        <div className="flex flex-row gap-2">
+          <Card className="grow shrink max-w-84">
+            {/* I asked Claude to make the pie chart better */}
+            <div className="flex flex-col gap-2">
+              <p className="text-lg font-bold">Ticket status breakdown</p>
+              <p className="text-muted text-sm">
+                Distribution of tickets in the selected date range.
+              </p>
+              {statsLoading ? (
+                <div className="flex justify-center">
+                  <Skeleton
+                    className="w-[65%] rounded-full"
+                    style={{ aspectRatio: 1 }}
+                  />
+                </div>
+              ) : (
+                <PieChart
+                  style={{
+                    width: "100%",
+                    aspectRatio: 1,
+                  }}
+                  responsive
+                >
+                  <Pie
+                    data={statsPieData}
+                    dataKey="value"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius="65%"
+                    label={({ percent }) =>
+                      percent ? `${(percent * 100).toFixed(0)}%` : ""
+                    }
+                    isAnimationActive={false}
+                    shape={StatsCustomPie}
+                  />
+                </PieChart>
+              )}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 min-h-5">
+                {statsLoading
+                  ? [0, 1, 2].map((i) => (
+                      <Skeleton key={i} className="h-4 w-24 rounded-md" />
+                    ))
+                  : statsPieData?.map((slice, i) => (
+                      <div
+                        key={slice.name}
+                        className="flex items-center gap-2 text-sm"
+                      >
+                        <span
+                          className="size-2.5 rounded-full"
+                          style={{
+                            background: STATS_COLORS[i % STATS_COLORS.length],
+                          }}
+                        />
+                        <span className="text-muted">{slice.name}</span>
+                        <span className="font-bold">{slice.value}</span>
+                      </div>
+                    ))}
+              </div>
+            </div>
+          </Card>
+          <Card className="grow shrink basis-0">
+            <div className="flex flex-col gap-2">
+              <p className="text-lg font-bold">
+                Tickets replied to per weekday
+              </p>
+              <p className="text-muted text-sm">
+                Average tickets replied to on each day of the week across the
+                whole program, in the selected date range (UTC).
+              </p>
+              {activityLoading ? (
+                <Skeleton className="w-full h-65 rounded-md" />
+              ) : (
+                <AnswerBarChart
+                  data={activity?.byWeekday ?? []}
+                  categoryKey="day"
+                  categoryLabel="Weekday"
+                />
+              )}
+            </div>
+          </Card>
+          <Card className="grow shrink basis-0">
+            <div className="flex flex-col gap-2">
+              <p className="text-lg font-bold">Tickets replied to per hour</p>
+              <p className="text-muted text-sm">
+                Average tickets replied to during each hour of the day across
+                the whole program, in the selected date range (UTC).
+              </p>
+              {activityLoading ? (
+                <Skeleton className="w-full h-65 rounded-md" />
+              ) : (
+                <AnswerBarChart
+                  data={activity?.byHour ?? []}
+                  categoryKey="hour"
+                  categoryLabel="Hour"
+                />
+              )}
+            </div>
+          </Card>
+        </div>
+        <Card>
           <div className="flex flex-col gap-2">
-            <p className="text-lg font-bold">Tickets replied to per weekday</p>
+            <p className="text-lg font-bold">Ticket replies over time</p>
             <p className="text-muted text-sm">
-              Average tickets replied to on each day of the week across the
-              whole program, in the selected date range (UTC).
+              Daily replies in the selected date range (UTC).
             </p>
             {activityLoading ? (
-              <Skeleton className="w-full h-65 rounded-md" />
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-end gap-2">
+                  <Skeleton className="h-8 w-20 rounded-md" />
+                  <Skeleton className="h-8 w-20 rounded-md" />
+                  <Skeleton className="h-8 w-16 rounded-md" />
+                </div>
+                <Skeleton className="w-full h-70 rounded-md" />
+              </div>
             ) : (
-              <AnswerBarChart
-                data={activity?.byWeekday ?? []}
-                categoryKey="day"
-                categoryLabel="Weekday"
-              />
-            )}
-          </div>
-        </Card>
-        <Card className="grow shrink basis-0">
-          <div className="flex flex-col gap-2">
-            <p className="text-lg font-bold">Tickets replied to per hour</p>
-            <p className="text-muted text-sm">
-              Average tickets replied to during each hour of the day across the
-              whole program, in the selected date range (UTC).
-            </p>
-            {activityLoading ? (
-              <Skeleton className="w-full h-65 rounded-md" />
-            ) : (
-              <AnswerBarChart
-                data={activity?.byHour ?? []}
-                categoryKey="hour"
-                categoryLabel="Hour"
-              />
+              <AnswerLineChart data={activity?.byDate ?? []} />
             )}
           </div>
         </Card>
       </div>
-      <Card>
-        <div className="flex flex-col gap-2">
-          <p className="text-lg font-bold">Ticket replies over time</p>
-          <p className="text-muted text-sm">
-            Daily replies in the selected date range (UTC).
-          </p>
-          {activityLoading ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-end gap-2">
-                <Skeleton className="h-8 w-20 rounded-md" />
-                <Skeleton className="h-8 w-20 rounded-md" />
-                <Skeleton className="h-8 w-16 rounded-md" />
-              </div>
-              <Skeleton className="w-full h-70 rounded-md" />
-            </div>
-          ) : (
-            <AnswerLineChart data={activity?.byDate ?? []} />
-          )}
-        </div>
-      </Card>
-      
     </div>
   );
 }
