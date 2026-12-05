@@ -5,8 +5,11 @@ import {
   Button,
   ButtonGroup,
   Card,
+  Checkbox,
   Chip,
   Input,
+  SearchField,
+  Tabs,
   TextArea,
   ToggleButton,
 } from "@heroui/react";
@@ -23,8 +26,17 @@ import {
   SearchIcon,
   SendIcon,
   SparklesIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  PodiumIcon,
+  SettingsIcon,
   TagIcon,
+  UserPlusIcon,
+  UserRoundIcon,
+  UserRoundXIcon,
+  UsersRoundIcon,
 } from "lucide-react";
+import { FaSlack } from "react-icons/fa";
 import Image from "next/image";
 import SignInButton from "@/app/ui/sign-in-button";
 import Marquee from "react-fast-marquee";
@@ -163,138 +175,122 @@ function HeroProductPreview() {
 
   const isResolved = phase === "resolved" || phase === "clearing";
   const isAssigned = phase === "posting" || phase === "received" || isResolved;
+  const activeStatus = isResolved
+    ? "resolved"
+    : isAssigned
+      ? "assigned"
+      : "open";
+  const status = isResolved
+    ? { label: "Resolved", icon: CheckIcon, className: "text-success" }
+    : isAssigned
+      ? { label: "Assigned", icon: CircleIcon, className: "text-blue-500" }
+      : { label: "Open", icon: CircleDashedIcon, className: "text-warning" };
+  const StatusIcon = status.icon;
 
   return (
-    <div className="relative w-full max-w-3xl xl:w-1/2 xl:max-w-none py-8 sm:py-12">
+    <div className="relative w-full max-w-5xl xl:w-4/5 xl:max-w-none py-8 sm:py-12">
       <Card className="relative overflow-visible p-0 shadow-2xl">
-        <div className="flex min-h-130 w-full text-[10px] sm:text-xs">
-          <div className="flex w-[38%] shrink-0 flex-col gap-2 border-r border-accent-background bg-background p-2 sm:p-3">
-            <div className="flex items-center gap-1">
-              <SearchIcon width={12} />
-              <Input
-                aria-label="Search by name"
-                className="w-full"
-                placeholder="Search by name"
-              />
-              <ToggleButton aria-label="Filters">
-                <FilterIcon width={12} />
-              </ToggleButton>
-            </div>
-            <div className="flex flex-col gap-1 border-b border-accent-background pb-2">
-              <Input aria-label="Assignees" placeholder="Select assignees" />
-              <Input aria-label="Tags" placeholder="Select tags" />
-              <div className="flex gap-1">
-                <Button className="min-w-0 flex-1" variant="secondary">
-                  All statuses <ChevronDownIcon width={12} />
-                </Button>
-                <Button className="min-w-0 flex-1" variant="secondary">
-                  Descending <ChevronDownIcon width={12} />
-                </Button>
-              </div>
-            </div>
-            <p className="text-muted px-1">Showing 1-4 of 24 results</p>
-            <div className="flex flex-col gap-1">
-              <HeroTicketRow
-                title="How do I make a Hack Club?"
-                user="Devarsh"
-                status={
-                  isResolved ? "resolved" : isAssigned ? "assigned" : "open"
-                }
-                active
-              />
-              <HeroTicketRow
-                title="I need help with my grant"
-                user="normalperson543"
-                status="assigned"
-              />
-              <HeroTicketRow
-                title="My project hasn't been reviewed"
-                user="astra celestine"
-                status="resolved"
-              />
-              <HeroTicketRow
-                title="I hava question about shipping my project"
-                user="swn"
-                status="open"
-              />
-            </div>
-          </div>
+        <div className="flex min-h-150 w-full text-[10px] sm:text-xs">
+          <HeroMainSidebar />
+          <HeroTicketSidebar activeStatus={activeStatus} />
 
-          <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden">
-            <motion.div
-              className={`flex items-start justify-between gap-2 border-b border-accent-background p-3 text-white ${isResolved ? "bg-green-950" : isAssigned ? "bg-blue-950" : "bg-orange-950"}`}
-              animate={{
-                backgroundColor: isResolved
-                  ? "#052e16"
-                  : isAssigned
-                    ? "#172554"
-                    : "#431407",
-              }}
-              transition={{ duration: 0.5 }}
-            >
-              <div className="flex min-w-0 gap-2">
-                <Avatar size="sm">
-                  <Avatar.Fallback>D</Avatar.Fallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate font-bold">
-                    How do I make a Hack Club
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1 pt-1">
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="shrink-0 flex flex-col gap-3 p-3 sm:p-4">
+              <div className="flex justify-between gap-2">
+                <h3 className="truncate text-sm font-semibold sm:text-base">
+                  How do I make a Hack Club?
+                </h3>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Open in Slack"
+                  >
+                    <FaSlack />
+                  </Button>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Assign helper"
+                  >
+                    <UserPlusIcon />
+                  </Button>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Add tag"
+                  >
+                    <TagIcon />
+                  </Button>
+                  {isResolved ? (
+                    <Button size="sm" variant="secondary">
+                      <CircleIcon width={12} />
+                      Reopen
+                    </Button>
+                  ) : (
+                    <ButtonGroup>
+                      <Button size="sm" variant="primary">
+                        <CheckIcon width={12} />
+                        Resolve
+                      </Button>
+                      <Button
+                        isIconOnly
+                        size="sm"
+                        variant="primary"
+                        aria-label="Resolve with macro"
+                      >
+                        <ChevronDownIcon width={12} />
+                      </Button>
+                    </ButtonGroup>
+                  )}
+                </div>
+              </div>
+              <div className="flex justify-between gap-4">
+                <div className="flex min-w-0 gap-3">
+                  <div className="flex -space-x-2">
+                    <Avatar size="sm">
+                      <Avatar.Fallback>D</Avatar.Fallback>
+                    </Avatar>
+                    {isAssigned && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                      >
+                        <Avatar size="sm">
+                          <Avatar.Fallback>N</Avatar.Fallback>
+                        </Avatar>
+                      </motion.div>
+                    )}
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <p className="font-medium">Devarsh</p>
                     <AnimatePresence mode="wait" initial={false}>
                       <motion.div
-                        key={
-                          isResolved
-                            ? "resolved"
-                            : isAssigned
-                              ? "assigned"
-                              : "open"
-                        }
+                        key={status.label}
                         initial={{ opacity: 0, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.2 }}
+                        className={`flex items-center gap-2 font-medium ${status.className}`}
                       >
-                        <Chip
-                          color={
-                            isResolved
-                              ? "success"
-                              : isAssigned
-                                ? "accent"
-                                : "warning"
-                          }
-                          variant="primary"
-                        >
-                          {isResolved ? (
-                            <CheckIcon width={10} />
-                          ) : isAssigned ? (
-                            <CircleIcon width={10} />
-                          ) : (
-                            <CircleDashedIcon width={10} />
-                          )}
-                          {isResolved
-                            ? "Resolved"
-                            : isAssigned
-                              ? "Assigned"
-                              : "Open"}
-                        </Chip>
+                        <StatusIcon className="size-3.5 shrink-0" />
+                        {status.label}
                       </motion.div>
                     </AnimatePresence>
-                    <Chip>clubs</Chip>
-                    <Chip>urgent</Chip>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Chip>clubs</Chip>
+                      <Chip>urgent</Chip>
+                    </div>
                   </div>
                 </div>
+                <p className="shrink-0 text-muted">Opened today</p>
               </div>
-              <Button
-                className="shrink-0"
-                size="sm"
-                variant={isResolved ? "secondary" : "primary"}
-              >
-                Open in Slack
-              </Button>
-            </motion.div>
+            </div>
 
-            <div className="flex flex-col gap-4 p-3 sm:p-5">
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden p-3 sm:p-4">
               <HeroPost
                 username="Devarsh"
                 label="OP"
@@ -347,69 +343,59 @@ function HeroProductPreview() {
                   >
                     <CheckIcon width={14} /> Marked as <b>resolved</b> by
                     normalperson543
+                    <Chip variant="primary" color="success">
+                      Helper
+                    </Chip>
                   </motion.div>
                 )}
               </AnimatePresence>
-              <div className="flex gap-2">
-                <Avatar size="sm">
-                  <Avatar.Fallback>N</Avatar.Fallback>
-                </Avatar>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <motion.div
-                    animate={{ opacity: isResolved ? 0.55 : 1 }}
-                    transition={{ duration: 0.4 }}
+            </div>
+
+            <div className="shrink-0 border-t border-accent-background p-3 sm:p-4">
+              <motion.div
+                className="flex flex-col gap-2"
+                animate={{ opacity: isResolved ? 0.55 : 1 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="flex items-center gap-3">
+                  <TextArea
+                    aria-label="Reply"
+                    className="w-full"
+                    rows={1}
+                    disabled={isResolved}
+                    value={
+                      phase === "idle" ? "check out apply.hackclub.com!" : ""
+                    }
+                    placeholder={
+                      isResolved ? "Ticket resolved" : "Reply..."
+                    }
+                    variant="secondary"
+                    readOnly
+                  />
+                  <Button
+                    size="sm"
+                    className="shrink-0"
+                    isPending={phase === "posting"}
+                    isDisabled={isResolved}
                   >
-                    <TextArea
-                      aria-label="Reply"
-                      className="h-18 w-full"
-                      disabled={isResolved}
-                      value={
-                        phase === "idle" ? "check out apply.hackclub.com!" : ""
-                      }
-                      placeholder={
-                        isResolved
-                          ? "Ticket resolved"
-                          : "Reply to this ticket..."
-                      }
-                      readOnly
-                    />
-                  </motion.div>
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      isPending={phase === "posting"}
-                      isDisabled={isResolved}
-                    >
-                      {phase === "posting" ? (
-                        "Posting..."
-                      ) : (
-                        <>
-                          <SendIcon width={14} /> Reply
-                        </>
-                      )}
-                    </Button>
-                    <ButtonGroup>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isPending={phase === "resolved"}
-                        isDisabled={!isAssigned || isResolved}
-                      >
-                        <CheckIcon width={14} /> Resolve
-                      </Button>
-                      <Button
-                        isIconOnly
-                        size="sm"
-                        variant="secondary"
-                        aria-label="Resolve with macro"
-                        isDisabled={isResolved}
-                      >
-                        <ChevronDownIcon width={14} />
-                      </Button>
-                    </ButtonGroup>
-                  </div>
+                    {phase === "posting" ? (
+                      "Sending..."
+                    ) : (
+                      <>
+                        <SendIcon /> Send
+                      </>
+                    )}
+                  </Button>
                 </div>
-              </div>
+                <Checkbox isSelected={false} variant="secondary">
+                  <Checkbox.Content>
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
+                    Internal note
+                  </Checkbox.Content>
+                </Checkbox>
+              </motion.div>
             </div>
           </div>
         </div>
@@ -418,35 +404,224 @@ function HeroProductPreview() {
   );
 }
 
-function HeroTicketRow({
+function HeroMainSidebar() {
+  const navItems = [
+    { label: "Dashboard", icon: LayoutDashboardIcon },
+    { label: "Inbox", icon: InboxIcon, count: 24, active: true },
+    { label: "People", icon: UsersRoundIcon, count: 6 },
+    { label: "Leaderboard", icon: PodiumIcon },
+    { label: "Settings", icon: SettingsIcon },
+  ];
+
+  return (
+    <div className="flex w-36 shrink-0 flex-col justify-between gap-2 border-r border-accent-background bg-background p-2 sm:w-48 sm:p-3">
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-1">
+          <Button isIconOnly size="sm" variant="secondary" aria-label="Home">
+            <Image src="/assets/logo.svg" width={12} height={12} alt="" />
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="min-w-0 flex-1 justify-between"
+          >
+            <span className="truncate">All programs</span>
+            <ChevronDownIcon width={12} />
+          </Button>
+        </div>
+        <div className="flex w-full min-w-0 items-center gap-1">
+          <SearchIcon width={12} className="shrink-0" />
+          <Input
+            aria-label="Search"
+            placeholder="Search"
+            className="min-w-0 flex-1"
+          />
+        </div>
+        <nav className="flex flex-col gap-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Button
+                key={item.label}
+                fullWidth
+                size="sm"
+                variant={item.active ? "primary" : "ghost"}
+                className={`justify-start px-3 font-medium ${item.active ? "rounded-lg" : "rounded-3xl text-muted"}`}
+              >
+                <Icon width={12} />
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.count !== undefined && (
+                  <span className="font-bold">{item.count}</span>
+                )}
+              </Button>
+            );
+          })}
+        </nav>
+      </div>
+      <Button
+        fullWidth
+        variant="ghost"
+        className="h-12 justify-start rounded-3xl px-2"
+      >
+        <Avatar size="sm" className="size-5">
+          <Avatar.Fallback>N</Avatar.Fallback>
+        </Avatar>
+        <div className="flex flex-col gap-0.5 text-left font-medium">
+          <p>normalperson543</p>
+          <p className="text-muted">HQ account</p>
+        </div>
+      </Button>
+    </div>
+  );
+}
+
+function HeroTicketSidebar({
+  activeStatus,
+}: {
+  activeStatus: "open" | "assigned" | "resolved";
+}) {
+  return (
+    <div className="flex w-[30%] shrink-0 flex-col gap-2 border-r border-accent-background bg-background p-2 sm:p-3">
+      <div className="flex flex-col gap-2">
+        <Tabs defaultSelectedKey="all" className="w-full">
+          <Tabs.ListContainer>
+            <Tabs.List aria-label="Ticket views">
+              <Tabs.Tab id="mine" className="gap-2.5 px-3">
+                <UserRoundIcon size={12} />
+                <span className="font-bold text-muted tabular-nums">12</span>
+                <Tabs.Indicator />
+              </Tabs.Tab>
+              <Tabs.Tab id="unassigned" className="gap-2.5 px-3">
+                <UserRoundXIcon size={12} />
+                <span className="font-bold text-muted tabular-nums">5</span>
+                <Tabs.Indicator />
+              </Tabs.Tab>
+              <Tabs.Tab id="all" className="gap-2.5 px-3">
+                <InboxIcon size={12} />
+                <span className="font-bold text-muted tabular-nums">24</span>
+                <Tabs.Indicator />
+              </Tabs.Tab>
+            </Tabs.List>
+          </Tabs.ListContainer>
+        </Tabs>
+        <div className="flex items-center gap-1">
+          <SearchField fullWidth aria-label="Search by name">
+            <SearchField.Group>
+              <SearchField.SearchIcon />
+              <SearchField.Input placeholder="Search by name" />
+              <SearchField.ClearButton />
+            </SearchField.Group>
+          </SearchField>
+          <ToggleButton aria-label="Filters" isIconOnly>
+            <FilterIcon width={12} />
+          </ToggleButton>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <HeroTicketCard
+          title="How do I make a Hack Club?"
+          user="Devarsh"
+          replies={2}
+          status={activeStatus}
+          tags={["clubs", "urgent"]}
+          time="2:14 PM"
+          active
+        />
+        <HeroTicketCard
+          title="I need help with my grant"
+          user="normalperson543"
+          replies={1}
+          status="assigned"
+          tags={["grants"]}
+          time="11:02 AM"
+        />
+        <HeroTicketCard
+          title="My project hasn't been reviewed"
+          user="astra celestine"
+          replies={3}
+          status="resolved"
+          tags={["shipping"]}
+          time="9:40 AM"
+        />
+        <HeroTicketCard
+          title="I hava question about shipping my project"
+          user="swn"
+          replies={0}
+          status="open"
+          tags={["shipping"]}
+          time="8:15 AM"
+          isNew
+        />
+      </div>
+    </div>
+  );
+}
+
+const HERO_TICKET_STATUS = {
+  open: { label: "Open", icon: CircleDashedIcon, className: "text-warning" },
+  assigned: { label: "Assigned", icon: CircleIcon, className: "text-blue-500" },
+  resolved: { label: "Resolved", icon: CheckIcon, className: "text-success" },
+};
+
+function HeroTicketCard({
   title,
   user,
+  replies,
   status,
+  tags,
+  time,
   active = false,
+  isNew = false,
 }: {
   title: string;
   user: string;
+  replies: number;
   status: "open" | "assigned" | "resolved";
+  tags: string[];
+  time: string;
   active?: boolean;
+  isNew?: boolean;
 }) {
-  const statusStyles = {
-    open: "border-orange-700",
-    assigned: "border-blue-700",
-    resolved: "border-green-700",
-  };
+  const statusInfo = HERO_TICKET_STATUS[status];
+  const StatusIcon = statusInfo.icon;
 
   return (
-    <div
-      className={`flex items-center gap-2 border-l-2 p-2 ${statusStyles[status]} ${active ? "bg-accent-soft" : ""}`}
+    <Card
+      className={`flex-row items-start gap-2 rounded-3xl p-2.5 shadow-sm ${active ? "bg-accent-soft" : ""}`}
     >
-      <Avatar size="sm">
+      <Avatar size="sm" className="size-6 shrink-0">
         <Avatar.Fallback>{user[0].toUpperCase()}</Avatar.Fallback>
       </Avatar>
-      <div className="min-w-0">
-        <p className="truncate font-medium">{title}</p>
-        <p className="truncate text-muted">{user} - Opened today - 2 replies</p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate font-medium">{title}</span>
+        <span className="font-medium text-muted">
+          {replies} repl{replies === 1 ? "y" : "ies"}
+        </span>
+        <div
+          className={`flex items-center gap-1 font-medium ${statusInfo.className}`}
+        >
+          <StatusIcon className="size-3.5 shrink-0" />
+          {statusInfo.label}
+        </div>
+        {tags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            {tags.map((t) => (
+              <Chip key={t} size="sm">
+                {t}
+              </Chip>
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+      <div className="flex shrink-0 flex-col items-end gap-2">
+        <span className="whitespace-nowrap font-medium text-muted">{time}</span>
+        {isNew && (
+          <Chip size="sm" color="accent" variant="primary">
+            New
+          </Chip>
+        )}
+      </div>
+    </Card>
   );
 }
 
@@ -462,19 +637,29 @@ function HeroPost({
   helper?: boolean;
 }) {
   return (
-    <div className="flex min-w-0 gap-2">
-      <Avatar size="sm">
-        <Avatar.Fallback>{username[0].toUpperCase()}</Avatar.Fallback>
-      </Avatar>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-1">
-          <span className="font-bold">{username}</span>
+    <div
+      className={`flex min-w-0 gap-3 ${helper ? "justify-end" : "items-start"}`}
+    >
+      {!helper && (
+        <Avatar size="sm">
+          <Avatar.Fallback>{username[0].toUpperCase()}</Avatar.Fallback>
+        </Avatar>
+      )}
+      <div
+        className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${helper ? "items-end" : "items-start"}`}
+      >
+        <div
+          className={`break-words rounded-3xl px-4 py-3 ${helper ? "bg-accent text-accent-foreground" : "bg-default text-default-foreground"}`}
+        >
+          {message}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-1 text-muted">
+          <span className="font-medium">{username}</span>
           <Chip color={helper ? "success" : "accent"} variant="primary">
             {label}
           </Chip>
-          <span className="ml-auto shrink-0 text-muted">Just now</span>
+          <span>Just now</span>
         </div>
-        <p>{message}</p>
       </div>
     </div>
   );

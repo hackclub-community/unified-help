@@ -4,6 +4,7 @@ import { fetcher } from "@/app/lib/swr";
 import { ProgramWithAssignees } from "@/app/lib/types";
 import Sidebar from "@/app/ui/sidebar";
 import { useParams } from "next/navigation";
+import { Suspense } from "react";
 import useSWR from "swr";
 
 export default function RootLayout({
@@ -24,10 +25,12 @@ export default function RootLayout({
   );
   return (
     <div className="flex w-full text-sm flex-1 min-h-0">
-      <Sidebar
-        programId={params.programId ? String(params.programId) : undefined}
-        programName={program?.name}
-      />
+      <Suspense>
+        <Sidebar
+          programId={params.programId ? String(params.programId) : undefined}
+          programName={program?.name}
+        />
+      </Suspense>
 
       <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
         {children}
