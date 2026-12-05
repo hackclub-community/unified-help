@@ -1,4 +1,4 @@
-import { Prisma, SlackUser, Ticket } from "@/generated/prisma/client";
+import { Prisma, Program, SlackUser, Ticket } from "@/generated/prisma/client";
 import type { TicketTab } from "./ticket-tabs";
 
 export type SlackUserWithPrograms = Prisma.SlackUserGetPayload<{
@@ -91,6 +91,14 @@ export type ReplyWithResolver = TicketPayload["replies"][number] & {
 
 export type TicketWithReplies = Omit<TicketPayload, "replies"> & {
   replies: ReplyWithResolver[];
+};
+
+export type SidebarSearchResponse = {
+  tickets: Prisma.TicketGetPayload<{
+    include: { slackUser: true; program: true };
+  }>[];
+  users: SlackUser[];
+  programs: Program[];
 };
 
 export type ProgramTicketsResponse = {

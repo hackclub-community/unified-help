@@ -5,10 +5,10 @@ import {
   Button,
   Chip,
   Dropdown,
+  Kbd,
   Label,
   ListBox,
   Select,
-  SearchField,
   Switch,
   useTheme,
 } from "@heroui/react";
@@ -23,6 +23,7 @@ import {
   ProgramWithAssignees,
   TicketTabCountsResponse,
 } from "@/app/lib/types";
+import CommandPalette from "@/app/ui/command-palette";
 import {
   ArrowLeftIcon,
   BellIcon,
@@ -35,13 +36,14 @@ import {
   RocketIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  SearchIcon,
   SettingsIcon,
   SunIcon,
   UsersRoundIcon,
 } from "lucide-react";
 import Image from "next/image";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
 
@@ -80,8 +82,7 @@ export default function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [search, setSearch] = useState(searchParams.get("searchTerm") ?? "");
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false);
   const { resolvedTheme, setTheme } = useTheme("dark");
   const { permission, requestPermission } = useNotificationPermission();
   const showEnableNotifications =
@@ -105,6 +106,16 @@ export default function Sidebar({
     fetcher,
   );
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsPaletteOpen((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
   const [isAnimating, setIsAnimating] = useState(false);
   const animationTimer = useRef<number | undefined>(undefined);
   const asideRef = useRef<HTMLElement>(null);
@@ -287,33 +298,26 @@ export default function Sidebar({
               </div>
 
               {!collapsed && (
-              <SearchField
-                name="sidebar-search"
-                fullWidth
-                aria-label="Search"
-                value={search}
-                onChange={setSearch}
-                onSubmit={(term) => {
-                  const trimmed = term.trim();
-                  router.push(
-                    trimmed
-                      ? `/dashboard/search?searchTerm=${encodeURIComponent(trimmed)}`
-                      : "/dashboard/search",
-                  );
-                }}
-              >
-                <SearchField.Group>
-                  <SearchField.SearchIcon />
-                  <SearchField.Input placeholder={
-                    isAll
+                <Button
+                  fullWidth
+                  variant="secondary"
+                  aria-label="Search"
+                  onPress={() => setIsPaletteOpen(true)}
+                  className="justify-start gap-2 px-3 font-normal text-muted"
+                >
+                  <SearchIcon size={16} className="shrink-0" />
+                  <span className="flex-1 truncate text-left">
+                    {isAll
                       ? "Search all programs"
                       : programId
                         ? `Search ${programName}`
-                        : "Search across Hack Club"
-                  } />
-                  <SearchField.ClearButton />
-                </SearchField.Group>
-              </SearchField>
+                        : "Search across Hack Club"}
+                  </span>
+                  <Kbd>
+                    <Kbd.Abbr keyValue="command" />
+                    <Kbd.Content>K</Kbd.Content>
+                  </Kbd>
+                </Button>
               )}
 
               <nav className="flex flex-col gap-2.5">
@@ -461,6 +465,11 @@ export default function Sidebar({
           </Dropdown>
         )}
       </aside>
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        onOpenChange={setIsPaletteOpen}
+        programId={programId}
+      />
       {!collapsed && (
         <div
           {...handleProps}
