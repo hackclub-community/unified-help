@@ -57,6 +57,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ITEMS_PER_PAGE, REFRESH_INTERVAL } from "@/app/lib/constants";
 import { useDebouncedCallback } from "use-debounce";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
+import { TicketListContext } from "@/app/lib/ticket-list-context";
 let savedSidebarScrollTop = 0;
 
 const TICKET_STATUS: Record<
@@ -356,6 +357,28 @@ export default function TicketsLayout({
   const hasMore = (ticketPages?.at(-1)?.tickets.length ?? 0) === ITEMS_PER_PAGE;
   const isLoadingMore = hasMore && (ticketPages?.length ?? 0) < size;
 
+  // Shared with the open ticket so it can step through this list.
+  const listTotal = ticketPages?.[0]?.total ?? 0;
+  const listState = {
+    items: uniqueTickets.map((t) => ({ id: t.id, programId: t.programId })),
+    total: listTotal,
+    hasMore: uniqueTickets.length < listTotal,
+    isLoadingMore,
+    loadMore: () => {
+      if (!isLoadingMore && uniqueTickets.length < listTotal) {
+        setSize((s) => s + 1);
+      }
+    },
+  };
+
+  // Keep the open ticket's row in view when navigating with the keyboard.
+  useEffect(() => {
+    if (!openTicketId) return;
+    document
+      .querySelector(`[data-ticket-row="${openTicketId}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [openTicketId, ticketPages?.length]);
+
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -412,6 +435,9 @@ export default function TicketsLayout({
       >
         <div className="@container bg-background p-4 pb-2 flex flex-col gap-1 sticky top-0 z-10">
           <Tabs
+            // Remount once the stored sidebar width is known. Otherwise the indicator
+            // measures the tabs at the default width, then the labels hide and it stays too big.
+            key={listWidth === null ? "unsized" : "sized"}
             selectedKey={tab}
             onSelectionChange={(key) =>
               handleChangeTab(String(key) as TicketTab)
@@ -763,6 +789,7 @@ export default function TicketsLayout({
                 <Link
                   href={`/dashboard/programs/${ticket.programId}/tickets/${ticket.id}`}
                   key={ticket.id}
+                  data-ticket-row={ticket.id}
                   scroll={false}
                   className="block rounded-3xl"
                 >
@@ -859,7 +886,9 @@ export default function TicketsLayout({
         className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
       />
       <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
-        {children}
+        <TicketListContext.Provider value={listState}>
+          {children}
+        </TicketListContext.Provider>
       </div>
     </div>
   );

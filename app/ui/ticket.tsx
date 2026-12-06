@@ -68,6 +68,12 @@ import { SlackUser } from "@/generated/prisma/browser";
 import { authClient } from "../lib/auth-client";
 import { FaSlack } from "react-icons/fa";
 import { motion } from "motion/react";
+import { useRouter } from "next/navigation";
+import { useTicketList } from "../lib/ticket-list-context";
+import { useLocalStorageFlag } from "../lib/use-local-storage-flag";
+import TicketNavigationBar from "./ticket-navigation-bar";
+
+const AUTO_ADVANCE_STORAGE_KEY = "ticket-auto-advance";
 
 type PendingMessage = {
   id: string;
@@ -130,6 +136,14 @@ const PostSkeleton = ({ lines }: { lines: number }) => (
 export function TicketSkeleton({ showReply }: { showReply: boolean }) {
   return (
     <>
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 border-b">
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-24 rounded-md" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+        </div>
+        <Skeleton className="h-4 w-24 rounded-md" />
+        <Skeleton className="size-8 rounded-md" />
+      </div>
       <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
         <div className="flex justify-between gap-4">
           <Skeleton className="h-7 w-72 max-w-full rounded-md" />
@@ -245,6 +259,86 @@ export default function TicketUI({
   useEffect(() => {
     activeTicketId.current = id;
   }, [id]);
+
+  // Previous/next navigation through the sidebar's list.
+  const router = useRouter();
+  const ticketList = useTicketList();
+  const listItems = ticketList.items;
+  const currentIndex = listItems.findIndex((item) => item.id === id);
+  // a step waiting on the next page of the sidebar to load
+  const pendingStep = useRef<1 | -1 | null>(null);
+
+  function ticketHref(item: { id: string; programId: string }) {
+    return `/dashboard/programs/${item.programId}/tickets/${item.id}`;
+  }
+
+  function stepTo(direction: 1 | -1) {
+    if (currentIndex === -1) return;
+    const target = listItems[currentIndex + direction];
+    if (target) {
+      pendingStep.current = null;
+      router.push(ticketHref(target), { scroll: false });
+      return;
+    }
+    if (direction === 1 && ticketList.hasMore) {
+      pendingStep.current = 1;
+      ticketList.loadMore();
+    }
+  }
+
+  // Latest navigation state for handlers that outlive a render (keyboard, auto-advance).
+  const navRef = useRef({ stepTo, autoAdvance: false });
+  const [autoAdvance, setAutoAdvance] = useLocalStorageFlag(
+    AUTO_ADVANCE_STORAGE_KEY,
+    false,
+  );
+  useEffect(() => {
+    navRef.current = { stepTo, autoAdvance };
+  });
+
+  // A ticket change cancels any step that was waiting on more pages.
+  useEffect(() => {
+    pendingStep.current = null;
+  }, [id]);
+
+  // Finishes a step that was waiting on the next page of the sidebar.
+  useEffect(() => {
+    const direction = pendingStep.current;
+    if (direction === null) return;
+    const index = listItems.findIndex((item) => item.id === id);
+    if (index === -1) {
+      pendingStep.current = null;
+      return;
+    }
+    const target = listItems[index + direction];
+    if (target) {
+      pendingStep.current = null;
+      router.push(ticketHref(target), { scroll: false });
+    } else if (!ticketList.hasMore) {
+      pendingStep.current = null;
+    }
+  }, [listItems, id, ticketList.hasMore, router]);
+
+  // J = next, K = previous. Ignored while typing or with modifier keys.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key !== "j" && key !== "k") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable='true'], [role='textbox'], [role='dialog']",
+        )
+      ) {
+        return;
+      }
+      e.preventDefault();
+      navRef.current.stepTo(key === "j" ? 1 : -1);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Replies that arrived after this ticket was opened. They're computed while rendering so a
   // new reply mounts already animating in. `unseenReplyIds` drives the divider and jump button
@@ -406,11 +500,7 @@ export default function TicketUI({
         });
         await mutateINotes();
       } else {
-        await replyToTicket(
-          pending.ticketId,
-          pending.programId,
-          pending.text,
-        );
+        await replyToTicket(pending.ticketId, pending.programId, pending.text);
         toast(
           "This message has been posted. It may take some time to update.",
           {
@@ -420,6 +510,14 @@ export default function TicketUI({
       }
       await mutate();
       setPendingMessages((prev) => prev.filter((m) => m.id !== pending.id));
+      // Auto-advance only after a public reply, and only if the user is still on that ticket.
+      if (
+        !pending.internal &&
+        navRef.current.autoAdvance &&
+        activeTicketId.current === pending.ticketId
+      ) {
+        navRef.current.stepTo(1);
+      }
       return;
     } catch (e) {
       setPendingMessages((prev) => prev.filter((m) => m.id !== pending.id));
@@ -473,13 +571,27 @@ export default function TicketUI({
     if (ticket) deleteTicket(ticket.id);
   }
 
+  // Resolving can drop the ticket from the filtered list, so the next ticket
+  // is captured before the action runs.
+  function advanceAfterResolve(
+    ticketId: string,
+    next: { id: string; programId: string } | undefined,
+  ) {
+    if (!navRef.current.autoAdvance || !next) return;
+    if (activeTicketId.current !== ticketId) return;
+    router.push(ticketHref(next), { scroll: false });
+  }
+
   async function handleResolve() {
     try {
       if (!ticket) return;
+      const next =
+        currentIndex === -1 ? undefined : listItems[currentIndex + 1];
       await optimisticTicketUpdate(resolveTicket(ticket.id), (t) => ({
         ...t,
         status: 2,
       }));
+      advanceAfterResolve(ticket.id, next);
       toast("This ticket has been resolved. It may take some time to update.", {
         indicator: <CheckIcon />,
       });
@@ -540,6 +652,8 @@ export default function TicketUI({
   async function handleMacro(macroId: number) {
     try {
       if (!ticket) return;
+      const next =
+        currentIndex === -1 ? undefined : listItems[currentIndex + 1];
       await optimisticTicketUpdate(
         resolveTicketWithMacro(
           ticket.id,
@@ -549,6 +663,7 @@ export default function TicketUI({
         ),
         (t) => ({ ...t, status: 2 }),
       );
+      advanceAfterResolve(ticket.id, next);
       toast("Marked as resolved. It may take some time to update.", {
         indicator: <CheckIcon />,
       });
@@ -715,6 +830,19 @@ export default function TicketUI({
       )}
       {ticket && (
         <>
+          <TicketNavigationBar
+            position={currentIndex === -1 ? null : currentIndex + 1}
+            total={ticketList.total}
+            canPrev={currentIndex > 0}
+            canNext={
+              currentIndex !== -1 &&
+              (currentIndex < listItems.length - 1 || ticketList.hasMore)
+            }
+            onPrev={() => stepTo(-1)}
+            onNext={() => stepTo(1)}
+            autoAdvance={autoAdvance}
+            onAutoAdvanceChange={setAutoAdvance}
+          />
           <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
             <div className="flex justify-between gap-4">
               <h2 className="text-xl">
@@ -733,44 +861,40 @@ export default function TicketUI({
                     <FaSlack width={16} />
                   </Button>
                 </Link>
-                {isHelper &&
-                  ticket.program.managed &&
-                  ticket.status !== 2 && (
-                    <Dropdown>
-                      <Button
-                        isIconOnly
-                        variant="ghost"
-                        aria-label="Assign helper"
-                      >
-                        <UserPlusIcon />
-                      </Button>
-                      <Dropdown.Popover>
-                        <Dropdown.Menu>
-                          {(programInfo?.assignedUsers ?? []).filter(
-                            (u) =>
-                              !ticket.assignees.some((a) => a.id === u.id),
-                          ).length === 0 && (
-                            <Dropdown.Item isDisabled key="none">
-                              No other helpers
+                {isHelper && ticket.program.managed && ticket.status !== 2 && (
+                  <Dropdown>
+                    <Button
+                      isIconOnly
+                      variant="ghost"
+                      aria-label="Assign helper"
+                    >
+                      <UserPlusIcon />
+                    </Button>
+                    <Dropdown.Popover>
+                      <Dropdown.Menu>
+                        {(programInfo?.assignedUsers ?? []).filter(
+                          (u) => !ticket.assignees.some((a) => a.id === u.id),
+                        ).length === 0 && (
+                          <Dropdown.Item isDisabled key="none">
+                            No other helpers
+                          </Dropdown.Item>
+                        )}
+                        {(programInfo?.assignedUsers ?? [])
+                          .filter(
+                            (u) => !ticket.assignees.some((a) => a.id === u.id),
+                          )
+                          .map((u) => (
+                            <Dropdown.Item
+                              key={u.id}
+                              onClick={() => handleAssign(u.id)}
+                            >
+                              {u.username}
                             </Dropdown.Item>
-                          )}
-                          {(programInfo?.assignedUsers ?? [])
-                            .filter(
-                              (u) =>
-                                !ticket.assignees.some((a) => a.id === u.id),
-                            )
-                            .map((u) => (
-                              <Dropdown.Item
-                                key={u.id}
-                                onClick={() => handleAssign(u.id)}
-                              >
-                                {u.username}
-                              </Dropdown.Item>
-                            ))}
-                        </Dropdown.Menu>
-                      </Dropdown.Popover>
-                    </Dropdown>
-                  )}
+                          ))}
+                      </Dropdown.Menu>
+                    </Dropdown.Popover>
+                  </Dropdown>
+                )}
                 {isHelper && (
                   <Dropdown>
                     <Button variant="ghost" isIconOnly>
@@ -925,8 +1049,6 @@ export default function TicketUI({
                       </Tooltip.Content>
                     </Tooltip>
                   ))}
-
-                  
                 </div>
 
                 <div className="flex flex-col gap-2 min-w-0">

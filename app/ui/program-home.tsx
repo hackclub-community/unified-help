@@ -565,8 +565,11 @@ export default function ProgramUI({ programId }: { programId: string }) {
                   No tickets in the selected date range.
                 </p>
               ) : (
-                <div className="flex flex-col gap-3">
-                  {distribution.map((program) => {
+                <div
+                  key={`${fStartDate}-${fEndDate}`}
+                  className="flex flex-col gap-3"
+                >
+                  {distribution.map((program, rowIndex) => {
                     const percent = distributionTotal
                       ? (program.tickets / distributionTotal) * 100
                       : 0;
@@ -611,8 +614,11 @@ export default function ProgramUI({ programId }: { programId: string }) {
                           style={{ background: "var(--border)" }}
                         >
                           <div
-                            className="flex h-full rounded-full overflow-hidden"
-                            style={{ width: `${barWidth}%` }}
+                            className="flex h-full rounded-full overflow-hidden animate-bar-grow"
+                            style={{
+                              width: `${barWidth}%`,
+                              animationDelay: `${rowIndex * 80}ms`,
+                            }}
                           >
                             {[
                               program.open,
@@ -691,7 +697,10 @@ export default function ProgramUI({ programId }: { programId: string }) {
                     label={({ percent }) =>
                       percent ? `${(percent * 100).toFixed(0)}%` : ""
                     }
-                    isAnimationActive={false}
+                    isAnimationActive
+                    animationBegin={0}
+                    animationDuration={800}
+                    animationEasing="ease-out"
                     shape={StatsCustomPie}
                   />
                 </PieChart>
