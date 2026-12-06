@@ -20,6 +20,7 @@ import {
   Card,
   DateField,
   DateRangePicker,
+  Dropdown,
   DateValue,
   Label,
   RangeCalendar,
@@ -29,6 +30,7 @@ import {
 import { ReactNode } from "react";
 import {
   CheckIcon,
+  ChevronDownIcon,
   CircleDashedIcon,
   CircleIcon,
   ClockCheckIcon,
@@ -39,10 +41,18 @@ import {
   UserCheckIcon,
 } from "lucide-react";
 import { useState } from "react";
-import { getLocalTimeZone, today } from "@internationalized/date";
+import {
+  endOfMonth,
+  endOfWeek,
+  endOfYear,
+  getLocalTimeZone,
+  startOfMonth,
+  startOfWeek,
+  startOfYear,
+  today,
+} from "@internationalized/date";
 import Image from "next/image";
 import Link from "next/link";
-import UsersTable from "./users-table";
 import NotFound from "./not-found";
 
 // Claude changed this line while doing the pie chart
@@ -54,6 +64,68 @@ const STATS_COLORS = [
 ];
 
 const DISTRIBUTION_STATUS_LABELS = ["Open", "Assigned", "Resolved"];
+
+type DateRangeValue = { start: DateValue; end: DateValue };
+
+// Quick shortcuts for the date range picker. Ranges are computed on click so
+// "today" is always current.
+const DATE_PRESETS: { label: string; getRange: () => DateRangeValue }[] = [
+  {
+    label: "Today",
+    getRange: () => {
+      const t = today(getLocalTimeZone());
+      return { start: t, end: t };
+    },
+  },
+  {
+    label: "Yesterday",
+    getRange: () => {
+      const y = today(getLocalTimeZone()).subtract({ days: 1 });
+      return { start: y, end: y };
+    },
+  },
+  {
+    label: "This week",
+    getRange: () => {
+      const t = today(getLocalTimeZone());
+      return {
+        start: startOfWeek(t, "en-US"),
+        end: endOfWeek(t, "en-US"),
+      };
+    },
+  },
+  {
+    label: "Last week",
+    getRange: () => {
+      const lastWeek = today(getLocalTimeZone()).subtract({ weeks: 1 });
+      return {
+        start: startOfWeek(lastWeek, "en-US"),
+        end: endOfWeek(lastWeek, "en-US"),
+      };
+    },
+  },
+  {
+    label: "This month",
+    getRange: () => {
+      const t = today(getLocalTimeZone());
+      return { start: startOfMonth(t), end: endOfMonth(t) };
+    },
+  },
+  {
+    label: "Last month",
+    getRange: () => {
+      const lastMonth = today(getLocalTimeZone()).subtract({ months: 1 });
+      return { start: startOfMonth(lastMonth), end: endOfMonth(lastMonth) };
+    },
+  },
+  {
+    label: "This year",
+    getRange: () => {
+      const t = today(getLocalTimeZone());
+      return { start: startOfYear(t), end: endOfYear(t) };
+    },
+  },
+];
 
 const StatsCustomPie = (props: PieSectorShapeProps) => (
   <Sector {...props} fill={STATS_COLORS[props.index % STATS_COLORS.length]} />
@@ -220,6 +292,29 @@ export default function ProgramUI({ programId }: { programId: string }) {
               </Button>
             </a>
           )}
+          <Dropdown>
+            <Button variant="secondary">
+              Jump to <ChevronDownIcon />
+            </Button>
+            <Dropdown.Popover>
+              <Dropdown.Menu
+                onAction={(key) => {
+                  const preset = DATE_PRESETS.find((p) => p.label === key);
+                  if (preset) setDateRange(preset.getRange());
+                }}
+              >
+                {DATE_PRESETS.map((preset) => (
+                  <Dropdown.Item
+                    key={preset.label}
+                    id={preset.label}
+                    textValue={preset.label}
+                  >
+                    <Label>{preset.label}</Label>
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
           <DateRangePicker
             value={dateRange}
             onChange={setDateRange}
