@@ -10,6 +10,31 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
+        source: "/programs/:programId/ticket/:ticketId",
+        destination: "/dashboard/programs/:programId/tickets/:ticketId",
+        permanent: true,
+      },
+      {
+        source: "/leaderboard",
+        destination: "/dashboard/programs/all/leaderboard",
+        permanent: true,
+      },
+      {
+        source: "/search",
+        destination: "/dashboard/search",
+        permanent: true,
+      },
+      {
+        source: "/profile/:profileId",
+        destination: "/dashboard/profile/:profileId",
+        permanent: true,
+      },
+      {
+        source: "/profile/:profileId/program/:programId",
+        destination: "/dashboard/profile/:profileId/program/:programId",
+        permanent: true,
+      },
+      {
         source: "/programs/:path*",
         destination: "/dashboard/programs/:path*",
         permanent: true,
