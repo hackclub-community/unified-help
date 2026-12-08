@@ -36,6 +36,13 @@ model Ticket {
   firstResponseUserId String?
   tag                 Tag[]
   inotes              INote[]
+
+  @@index([programId])
+  @@index([dateCreated])
+  @@index([status])
+  @@index([slackUserId])
+  @@index([resolverId])
+  @@index([firstResponseUserId])
 }
 
 model Program {
@@ -100,6 +107,10 @@ model Reply {
   dateCreated DateTime
   dateIndexed DateTime  @default(now())
   ticketId    String
+
+  @@index([ticketId])
+  @@index([slackUserId])
+  @@index([dateCreated])
 }
 
 model Tag {
@@ -118,6 +129,8 @@ model INote {
   dateCreated DateTime  @default(now())
   ticketId    String
   slackUserId String
+
+  @@index([ticketId])
 }
 
 model User {
