@@ -104,7 +104,7 @@ export default function ProgramLeaderboard({
 
   return (
     <div className="flex flex-col gap-6 flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between gap-4 items-center p-4 sticky top-0 bg-background z-50">
+      <div className="flex flex-wrap justify-between gap-4 items-center p-4 sticky top-0 bg-background z-50">
         <div className="flex gap-4 items-center">
           <PodiumIcon width={32} />
           <p className="font-bold text-2xl">
@@ -271,8 +271,8 @@ export function ProgramLeaderboardSkeleton({
 
 export function LeaderboardTableSkeleton() {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
+    <div className="flex flex-col gap-4 overflow-x-auto">
+      <div className="grid min-w-[40rem] grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
         <Skeleton className="h-4 w-10 rounded-md" />
         <Skeleton className="h-4 w-24 rounded-md" />
         <Skeleton className="h-4 w-16 rounded-md" />
@@ -283,7 +283,7 @@ export function LeaderboardTableSkeleton() {
       {Array.from({ length: 8 }).map((_, i) => (
         <div
           key={i}
-          className="grid grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center"
+          className="grid min-w-[40rem] grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center"
         >
           <Skeleton className="h-4 w-6 rounded-md" />
           <div className="flex items-center gap-3">

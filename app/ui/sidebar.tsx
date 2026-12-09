@@ -4,6 +4,7 @@ import {
   Avatar,
   Button,
   Chip,
+  Drawer,
   Dropdown,
   Kbd,
   Label,
@@ -31,6 +32,7 @@ import {
   InboxIcon,
   LayoutDashboardIcon,
   LogOutIcon,
+  MenuIcon,
   MoonIcon,
   PodiumIcon,
   RocketIcon,
@@ -125,6 +127,21 @@ export default function Sidebar({
     max: 400,
     panelRef: asideRef,
   });
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (pathname !== prevPathname) {
+    setPrevPathname(pathname);
+    setIsMobileNavOpen(false);
+  }
+  function handleToggleCollapsed() {
+    setIsAnimating(true);
+    toggleCollapsed();
+    window.clearTimeout(animationTimer.current);
+    animationTimer.current = window.setTimeout(
+      () => setIsAnimating(false),
+      300,
+    );
+  }
   const isAll = programId === "all";
   const scopeId = programId ?? "all";
   const inboxHref = `/dashboard/programs/${scopeId}`;
@@ -183,19 +200,8 @@ export default function Sidebar({
       (!item.outsideProgramOnly || isOutsideProgram),
   );
 
-  return (
+  const panel = (collapsed: boolean, showCollapseToggle: boolean) => (
     <>
-      <aside
-        ref={asideRef}
-        style={
-          collapsed
-            ? { width: COLLAPSED_WIDTH }
-            : width === null
-              ? undefined
-              : { width }
-        }
-        className={`flex w-58.75 shrink-0 min-h-0 flex-col justify-between gap-2 p-2 bg-background ${isAnimating ? "transition-[width] duration-300 ease-out motion-reduce:transition-none" : ""}`}
-      >
         <div className="relative overflow-hidden">
           <AnimatePresence initial={false} custom={direction} mode="popLayout">
             <motion.div
@@ -274,27 +280,21 @@ export default function Sidebar({
                   </Select.Popover>
                 </Select>
                 )}
-                <Button
-                  isIconOnly
-                  variant="ghost"
-                  size="sm"
-                  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  onPress={() => {
-                    setIsAnimating(true);
-                    toggleCollapsed();
-                    window.clearTimeout(animationTimer.current);
-                    animationTimer.current = window.setTimeout(
-                      () => setIsAnimating(false),
-                      300,
-                    );
-                  }}
-                >
-                  {collapsed ? (
-                    <PanelLeftOpenIcon size={16} />
-                  ) : (
-                    <PanelLeftCloseIcon size={16} />
-                  )}
-                </Button>
+                {showCollapseToggle && (
+                  <Button
+                    isIconOnly
+                    variant="ghost"
+                    size="sm"
+                    aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                    onPress={handleToggleCollapsed}
+                  >
+                    {collapsed ? (
+                      <PanelLeftOpenIcon size={16} />
+                    ) : (
+                      <PanelLeftCloseIcon size={16} />
+                    )}
+                  </Button>
+                )}
               </div>
 
               {!collapsed && (
@@ -338,7 +338,10 @@ export default function Sidebar({
                           ? `rounded-lg ${isActive ? "" : "text-muted"}`
                           : `justify-start px-4 font-medium ${isActive ? "rounded-lg" : "rounded-3xl text-muted"}`
                       }
-                      onPress={() => router.push(item.href)}
+                      onPress={() => {
+                        setIsMobileNavOpen(false);
+                        router.push(item.href);
+                      }}
                     >
                       {item.icon}
                       {!collapsed && (
@@ -464,7 +467,63 @@ export default function Sidebar({
             </Dropdown.Popover>
           </Dropdown>
         )}
+    </>
+  );
+
+  const topBarTitle = isAll
+    ? "All programs"
+    : programId
+      ? programName
+      : "Unified Help";
+
+  return (
+    <>
+      <div className="flex shrink-0 items-center gap-2 border-b border-accent-background p-2 md:hidden">
+        <Button
+          isIconOnly
+          variant="ghost"
+          size="sm"
+          aria-label="Open navigation"
+          onPress={() => setIsMobileNavOpen(true)}
+        >
+          <MenuIcon size={16} />
+        </Button>
+        <p className="min-w-0 flex-1 truncate font-medium">{topBarTitle}</p>
+        <Button
+          isIconOnly
+          variant="ghost"
+          size="sm"
+          aria-label="Search"
+          onPress={() => setIsPaletteOpen(true)}
+        >
+          <SearchIcon size={16} />
+        </Button>
+      </div>
+      <aside
+        ref={asideRef}
+        style={
+          collapsed
+            ? { width: COLLAPSED_WIDTH }
+            : width === null
+              ? undefined
+              : { width }
+        }
+        className={`hidden md:flex w-58.75 shrink-0 min-h-0 flex-col justify-between gap-2 p-2 bg-background ${isAnimating ? "transition-[width] duration-300 ease-out motion-reduce:transition-none" : ""}`}
+      >
+        {panel(collapsed, true)}
       </aside>
+      <Drawer isOpen={isMobileNavOpen} onOpenChange={setIsMobileNavOpen}>
+        <Drawer.Backdrop>
+          <Drawer.Content placement="left">
+            <Drawer.Dialog className="h-full w-72 max-w-[85vw] p-2">
+              <Drawer.Heading className="sr-only">Navigation</Drawer.Heading>
+              <div className="flex min-h-0 flex-1 flex-col justify-between gap-2">
+                {panel(false, false)}
+              </div>
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer.Backdrop>
+      </Drawer>
       <CommandPalette
         isOpen={isPaletteOpen}
         onOpenChange={setIsPaletteOpen}
@@ -477,7 +536,7 @@ export default function Sidebar({
           aria-orientation="vertical"
           aria-label="Resize dashboard sidebar"
           tabIndex={0}
-          className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
+          className="hidden md:block w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
         />
       )}
     </>

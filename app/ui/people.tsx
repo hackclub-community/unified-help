@@ -173,7 +173,7 @@ export default function PeopleUI({
 
   return (
     <div className="flex gap-2 flex-col flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between bg-background sticky z-50 top-0 p-4">
+      <div className="flex flex-wrap justify-between gap-4 bg-background sticky z-50 top-0 p-4">
         <div className="flex gap-4 items-center">
           <UserIcon width={32} />
           <p className="font-bold text-2xl">People</p>
@@ -640,16 +640,16 @@ export default function PeopleUI({
 export function PeopleSkeleton() {
   return (
     <div className="flex gap-2 flex-col flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between bg-background sticky z-50 top-0 p-4">
+      <div className="flex flex-wrap justify-between gap-4 bg-background sticky z-50 top-0 p-4">
         <div className="flex gap-4 items-center">
           <Skeleton className="size-8 rounded-md" />
           <Skeleton className="h-7 w-32 rounded-md" />
         </div>
         <Skeleton className="h-10 w-32 rounded-md" />
       </div>
-      <div className="p-4">
+      <div className="p-4 overflow-x-auto">
         <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
+          <div className="grid min-w-[40rem] grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="h-4 w-16 rounded-md" />
             <Skeleton className="h-4 w-12 rounded-md" />
@@ -658,7 +658,7 @@ export function PeopleSkeleton() {
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
+              className="grid min-w-[40rem] grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
             >
               <div className="flex items-center gap-2">
                 <Skeleton className="size-8 rounded-full shrink-0" />

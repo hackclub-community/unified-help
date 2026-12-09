@@ -238,7 +238,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
 
   return (
     <div className="flex flex-col gap-6 w-full flex-1 min-h-0 overflow-y-auto">
-      <div className="flex items-center justify-between sticky top-0 p-4 z-50 bg-background pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-4 sticky top-0 p-4 z-50 bg-background pb-2">
         {isAll && (
           <div className="flex flex-col gap-2">
             <div className="flex items-center gap-3">
@@ -281,7 +281,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
             </div>
           </div>
         )}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {info?.channelId && (
             <a
               href={`https://hackclub.enterprise.slack.com/archives/${info.channelId}`}
@@ -400,8 +400,8 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Alert>
         )}
         <>
-          <div className="flex flex-row gap-2">
-            <Card className="basis-50 grow shrink relative">
+          <div className="flex flex-row flex-wrap gap-2">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Open tickets</p>
                 <StatNumber loading={statsLoading}>
@@ -413,7 +413,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
                 />
               </div>
             </Card>
-            <Card className="basis-50 grow shrink relative">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Assigned tickets</p>
                 <StatNumber loading={statsLoading}>
@@ -425,7 +425,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
                 />
               </div>
             </Card>
-            <Card className="basis-50 grow shrink relative">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Resolved tickets</p>
                 <StatNumber loading={statsLoading}>
@@ -437,7 +437,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
                 />
               </div>
             </Card>
-            <Card className="basis-50 grow shrink relative">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Assigned to you</p>
                 <StatNumber loading={statsLoading}>
@@ -450,8 +450,8 @@ export default function ProgramUI({ programId }: { programId: string }) {
               </div>
             </Card>
           </div>
-          <div className="flex flex-row gap-2">
-            <Card className="basis-50 grow shrink relative">
+          <div className="flex flex-row flex-wrap gap-2">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Total tickets</p>
                 <StatNumber loading={statsLoading}>
@@ -463,7 +463,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
                 />
               </div>
             </Card>
-            <Card className="basis-50 grow shrink relative">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Assign time</p>
                 <StatNumber loading={hangTimeLoading}>
@@ -491,7 +491,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
                 />
               </div>
             </Card>
-            <Card className="basis-50 grow shrink relative">
+            <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
               <div className="flex flex-col gap-1">
                 <p className="text-muted">Resolve time</p>
                 <StatNumber loading={resolveTimeLoading}>
@@ -665,8 +665,8 @@ export default function ProgramUI({ programId }: { programId: string }) {
           </Card>
         )}
 
-        <div className="flex flex-row gap-2">
-          <Card className="grow shrink max-w-84">
+        <div className="flex flex-col lg:flex-row gap-2">
+          <Card className="grow shrink lg:max-w-84">
             {/* I asked Claude to make the pie chart better */}
             <div className="flex flex-col gap-2">
               <p className="text-lg font-bold">Ticket status breakdown</p>
@@ -728,7 +728,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
               </div>
             </div>
           </Card>
-          <Card className="grow shrink basis-0">
+          <Card className="grow shrink lg:basis-0">
             <div className="flex flex-col gap-2">
               <p className="text-lg font-bold">
                 Tickets replied to per weekday
@@ -748,7 +748,7 @@ export default function ProgramUI({ programId }: { programId: string }) {
               )}
             </div>
           </Card>
-          <Card className="grow shrink basis-0">
+          <Card className="grow shrink lg:basis-0">
             <div className="flex flex-col gap-2">
               <p className="text-lg font-bold">Tickets replied to per hour</p>
               <p className="text-muted text-sm">

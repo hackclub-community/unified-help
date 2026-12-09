@@ -12,10 +12,11 @@ export default function SignInButton({
   const [signingIn, setSigningIn] = useState(false);
   async function handleSignIn() {
     setSigningIn(true);
-    await authClient.signIn.social({
-      provider: "hackclub",
+    const { error } = await authClient.signIn.oauth2({
+      providerId: "hackclub",
       callbackURL: "/dashboard",
     });
+    if (error) setSigningIn(false);
   }
   return (
     <Button onClick={handleSignIn} isPending={signingIn}>

@@ -604,7 +604,7 @@ export default function ProgramSettings({
             </div>
           )}
           {backlogStatus && (
-            <div className="flex flex-row gap-2 items-center">
+            <div className="flex flex-row flex-wrap gap-2 items-center">
               {backlogStatus.status === "unqueued" && (
                 <>
                   <InfoIcon width={16} />
@@ -619,7 +619,7 @@ export default function ProgramSettings({
                 <>
                   <ProgressBar
                     aria-label="Indexing"
-                    className="w-64"
+                    className="w-full max-w-64"
                     value={backlogPercent}
                   >
                     <Label>Indexing</Label>

@@ -8,7 +8,7 @@ export default async function AddProgram() {
 
   return (
     <div className="w-full h-full flex justify-center items-center">
-      <div className="flex flex-col gap-2 w-2/3">
+      <div className="flex flex-col gap-2 w-full md:w-2/3 px-4 md:px-0">
         <h2 className="text-2xl font-bold">
           Organizers: Get Unified Help for your program
         </h2>
@@ -17,9 +17,9 @@ export default async function AddProgram() {
           organizer? Choose one of the options below to set up Unified Help with
           your program support.
         </p>
-        <div className="flex flex-row gap-2">
+        <div className="flex flex-col md:flex-row gap-2">
           {allowedManaged ? (
-            <Link href="/dashboard/add-program/new" className="w-1/2">
+            <Link href="/dashboard/add-program/new" className="w-full md:w-1/2">
               <Card>
                 <Card.Header>
                   <SparklesIcon width={24} />
@@ -37,7 +37,7 @@ export default async function AddProgram() {
               </Card>
             </Link>
           ) : (
-            <div className="w-1/2 cursor-not-allowed">
+            <div className="w-full md:w-1/2 cursor-not-allowed">
               <Card className="opacity-50">
                 <Card.Header>
                   <SparklesIcon width={24} />
@@ -63,7 +63,7 @@ export default async function AddProgram() {
           )}
           <Link
             href="https://forms.fillout.com/t/k1NNiLbTasus"
-            className="w-1/2"
+            className="w-full md:w-1/2"
             target="_blank"
           >
             <Card>

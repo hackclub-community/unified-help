@@ -64,7 +64,7 @@ export default function LeaderboardUI() {
   }
 
   return (
-    <div className="flex flex-col gap-6 px-36 py-4 flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col gap-6 px-4 md:px-36 py-4 flex-1 min-h-0 overflow-y-auto">
       <div className="flex gap-4 items-center">
         <PodiumIcon width={32} />
         <p className="font-bold text-2xl">Global Leaderboard</p>

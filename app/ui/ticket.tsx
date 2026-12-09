@@ -842,17 +842,18 @@ export default function TicketUI({
             onNext={() => stepTo(1)}
             autoAdvance={autoAdvance}
             onAutoAdvanceChange={setAutoAdvance}
+            backHref={`/dashboard/programs/${programId}/tickets`}
           />
           <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
-            <div className="flex justify-between gap-4">
-              <h2 className="text-xl">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
+              <h2 className="min-w-0 break-words text-xl">
                 {getShortTitle(ticket.message).length > 0 ? (
                   getShortTitle(ticket.message)
                 ) : (
                   <span className="text-muted italic">[No title provided]</span>
                 )}
               </h2>
-              <div className="flex gap-2 items-center shrink-0">
+              <div className="flex flex-wrap gap-2 items-center shrink-0">
                 <Link
                   href={`https://hackclub.slack.com/archives/${ticket.program.channelId}/p${Number(ticket.messageId) * 1000000}`}
                   target="_blank"
@@ -984,7 +985,7 @@ export default function TicketUI({
                 )}
               </div>
             </div>
-            <div className="flex justify-between gap-4">
+            <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
               <div className="flex gap-3 min-w-0">
                 <div className="flex flex-row -space-x-2">
                   <Tooltip delay={0}>

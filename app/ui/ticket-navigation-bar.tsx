@@ -1,7 +1,13 @@
 "use client";
 
 import { Button, Description, Kbd, Popover, Switch } from "@heroui/react";
-import { ChevronLeftIcon, ChevronRightIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SettingsIcon,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function TicketNavigationBar({
   position,
@@ -12,6 +18,7 @@ export default function TicketNavigationBar({
   onNext,
   autoAdvance,
   onAutoAdvanceChange,
+  backHref,
 }: {
   // 1-based position in the sidebar list, or null if the ticket isn't in it
   position: number | null;
@@ -22,7 +29,10 @@ export default function TicketNavigationBar({
   onNext: () => void;
   autoAdvance: boolean;
   onAutoAdvanceChange: (value: boolean) => void;
+  // where the mobile back button goes when there's no history to return to
+  backHref: string;
 }) {
+  const router = useRouter();
   const label =
     position !== null
       ? `Ticket ${position} of ${total}`
@@ -30,25 +40,44 @@ export default function TicketNavigationBar({
         ? `${total} tickets`
         : "Ticket list unavailable";
 
+  function handleBack() {
+    if (window.history.length > 1) router.back();
+    else router.push(backHref);
+  }
+
   return (
-    <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 border-b">
+    <div className="shrink-0 flex items-center justify-between gap-2 px-2 sm:px-4 py-2 border-b">
       <div className="flex items-center gap-2">
+        <Button
+          isIconOnly
+          size="sm"
+          variant="ghost"
+          className="md:hidden"
+          aria-label="Back to tickets"
+          onPress={handleBack}
+        >
+          <ArrowLeftIcon />
+        </Button>
         <Button
           size="sm"
           variant="secondary"
           onPress={onPrev}
           isDisabled={!canPrev}
           aria-keyshortcuts="K"
+          aria-label="Previous ticket"
+          className="max-sm:px-2"
         >
           <ChevronLeftIcon />
-          Previous
-          <Kbd>
+          <span className="max-sm:hidden">Previous</span>
+          <Kbd className="max-sm:hidden">
             <Kbd.Content>K</Kbd.Content>
           </Kbd>
         </Button>
       </div>
 
-      <p className="text-sm font-medium tabular-nums text-muted">{label}</p>
+      <p className="min-w-0 truncate text-sm font-medium tabular-nums text-muted">
+        {label}
+      </p>
 
       <div className="flex items-center gap-2">
         <Button
@@ -57,9 +86,11 @@ export default function TicketNavigationBar({
           onPress={onNext}
           isDisabled={!canNext}
           aria-keyshortcuts="J"
+          aria-label="Next ticket"
+          className="max-sm:px-2"
         >
-          Next
-          <Kbd>
+          <span className="max-sm:hidden">Next</span>
+          <Kbd className="max-sm:hidden">
             <Kbd.Content>J</Kbd.Content>
           </Kbd>
           <ChevronRightIcon />

@@ -53,7 +53,13 @@ import {
   UserRoundIcon,
   UserRoundXIcon,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  CSSProperties,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ITEMS_PER_PAGE, REFRESH_INTERVAL } from "@/app/lib/constants";
 import { useDebouncedCallback } from "use-debounce";
 import { useResizableWidth } from "@/app/lib/use-resizable-width";
@@ -430,8 +436,12 @@ export default function TicketsLayout({
         onScroll={(e) => {
           savedSidebarScrollTop = e.currentTarget.scrollTop; // this was also Claude
         }}
-        style={listWidth === null ? undefined : { width: listWidth }}
-        className="flex flex-col gap-2 w-1/2 min-h-0 overflow-y-auto relative"
+        style={
+          listWidth === null
+            ? undefined
+            : ({ "--tickets-list-width": `${listWidth}px` } as CSSProperties)
+        }
+        className={`flex flex-col gap-2 w-full md:w-[var(--tickets-list-width,50%)] min-h-0 min-w-0 overflow-y-auto relative ${openTicketId ? "max-md:hidden" : ""}`}
       >
         <div className="@container bg-background p-4 pb-2 flex flex-col gap-1 sticky top-0 z-10">
           <Tabs
@@ -883,9 +893,11 @@ export default function TicketsLayout({
         aria-orientation="vertical"
         aria-label="Resize programs sidebar"
         tabIndex={0}
-        className="w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
+        className="max-md:hidden w-1.5 shrink-0 self-stretch cursor-col-resize touch-none rounded-full transition-colors hover:bg-accent-soft-hover focus-visible:bg-accent-soft-hover focus-visible:outline-none"
       />
-      <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
+      <div
+        className={`flex flex-col gap-4 w-full min-w-0 min-h-0 overflow-hidden ${openTicketId ? "" : "max-md:hidden"}`}
+      >
         <TicketListContext.Provider value={listState}>
           {children}
         </TicketListContext.Provider>

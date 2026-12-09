@@ -80,8 +80,8 @@ export default function ProfileUI({
 
   return (
     <div className="flex flex-col gap-6 p-4 flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between top-0">
-        <div className="flex gap-4 items-center">
+      <div className="flex flex-wrap justify-between gap-4 top-0">
+        <div className="flex gap-4 items-center min-w-0">
           <Avatar size="lg">
             <Avatar.Image
               src={`https://cachet.dunkirk.sh/users/${profile.id}/r`}
@@ -91,29 +91,27 @@ export default function ProfileUI({
               {profile.username.substring(0, 1)}
             </Avatar.Fallback>
           </Avatar>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1 min-w-0">
             <div className="flex gap-2 items-center">
-              <p className="text-2xl font-bold">{profile.username}</p>
+              <p className="text-2xl font-bold break-all">{profile.username}</p>
               {profile.isBot && <Chip>Bot</Chip>}
             </div>
 
-            <div className="flex flex-row gap-1 text-muted items-center">
-              <pre>{profile.id}</pre>
-              <p> - </p>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-1 text-muted">
+              <pre className="max-w-full overflow-x-auto">{profile.id}</pre>
+              <p className="max-sm:hidden"> - </p>
               {profile.programs.length > 0 ? (
-                <>
-                  <p>Helping in</p>
-                  <p>
-                    {profile.programs.map(
-                      (p, i) =>
-                        `${p.name}${i !== profile.programs.length - 1 ? ", " : ""}`,
-                    )}
-                  </p>
-                </>
+                <p>
+                  Helping in{" "}
+                  {profile.programs.map(
+                    (p, i) =>
+                      `${p.name}${i !== profile.programs.length - 1 ? ", " : ""}`,
+                  )}
+                </p>
               ) : (
                 <p>No programs helping</p>
               )}
-              <p> - </p>
+              <p className="max-sm:hidden"> - </p>
               {profile._count.users > 0 ? (
                 <div className="flex gap-1 items-center">
                   <CheckIcon width={16} /> Registered on Unified Help
@@ -136,7 +134,7 @@ export default function ProfileUI({
         </Link>
       </div>
 
-      <div className="flex flex-row items-center justify-between">
+      <div className="flex flex-row flex-wrap items-center justify-between gap-2">
         <div className="flex flex-row gap-1 items-center">
           <p>Showing data for</p>
           {program?.logo && (
@@ -186,8 +184,8 @@ export default function ProfileUI({
           </ComboBox>
         </div>
       </div>
-      <div className="flex flex-row gap-2">
-        <Card className="basis-50 grow shrink relative">
+      <div className="flex flex-row flex-wrap gap-2">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Total assigned tickets</p>
             <p className="font-bold text-3xl">
@@ -199,7 +197,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">In progress tickets</p>
             <p className="font-bold text-3xl">
@@ -211,7 +209,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Resolved tickets</p>
             <p className="font-bold text-3xl">{assignedAndResolvedCount}</p>
@@ -221,7 +219,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Resolved by user</p>
             <p className="font-bold text-3xl">
@@ -234,8 +232,8 @@ export default function ProfileUI({
           </div>
         </Card>
       </div>
-      <div className="flex flex-row gap-2">
-        <Card className="basis-50 grow shrink relative">
+      <div className="flex flex-row flex-wrap gap-2">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Created tickets</p>
             <p className="font-bold text-3xl">
@@ -247,7 +245,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Median first response time</p>
             <p className="font-bold text-3xl">
@@ -263,7 +261,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Median resolve time</p>
             <p className="font-bold text-3xl">
@@ -283,7 +281,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="basis-50 grow shrink relative">
+        <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
           <div className="flex flex-col gap-1">
             <p className="text-muted">Total replies</p>
             <p className="font-bold text-3xl">{repliesCount}</p>
@@ -294,10 +292,9 @@ export default function ProfileUI({
           </div>
         </Card>
       </div>
-      <div className="flex flex-row gap-2">
-        {" "}
+      <div className="flex flex-col lg:flex-row gap-2">
         {/* REVIEWER NOTE: The charts are all made with Claude Code */}
-        <Card className="grow shrink basis-0">
+        <Card className="grow shrink lg:basis-0">
           <div className="flex flex-col gap-2">
             <p className="text-lg font-bold">Tickets replied to per weekday</p>
             <p className="text-muted text-sm">
@@ -311,7 +308,7 @@ export default function ProfileUI({
             />
           </div>
         </Card>
-        <Card className="grow shrink basis-0">
+        <Card className="grow shrink lg:basis-0">
           <div className="flex flex-col gap-2">
             <p className="text-lg font-bold">Tickets replied to per hour</p>
             <p className="text-muted text-sm">
@@ -368,7 +365,7 @@ export default function ProfileUI({
 
 function StatCardSkeleton() {
   return (
-    <Card className="basis-50 grow shrink relative">
+    <Card className="basis-[calc(50%-0.25rem)] md:basis-50 grow shrink relative">
       <div className="flex flex-col gap-2">
         <Skeleton className="h-4 w-32 rounded-md" />
         <Skeleton className="h-9 w-16 rounded-md" />
@@ -380,8 +377,8 @@ function StatCardSkeleton() {
 export function ProfileSkeleton() {
   return (
     <div className="flex flex-col gap-6 p-4 flex-1 min-h-0 overflow-y-auto">
-      <div className="flex justify-between top-0">
-        <div className="flex gap-4 items-center">
+      <div className="flex flex-wrap justify-between gap-4 top-0">
+        <div className="flex gap-4 items-center min-w-0">
           <Skeleton className="size-16 rounded-full shrink-0" />
           <div className="flex flex-col gap-2">
             <Skeleton className="h-7 w-48 rounded-md" />
@@ -391,28 +388,28 @@ export function ProfileSkeleton() {
         <Skeleton className="h-10 w-36 rounded-md" />
       </div>
 
-      <div className="flex flex-row items-center justify-between">
-        <Skeleton className="h-5 w-64 rounded-md" />
+      <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+        <Skeleton className="h-5 w-64 max-w-full rounded-md" />
         <div className="flex flex-row gap-2 items-center">
           <Skeleton className="h-4 w-16 rounded-md" />
           <Skeleton className="h-10 w-56 rounded-md" />
         </div>
       </div>
 
-      <div className="flex flex-row gap-2">
+      <div className="flex flex-row flex-wrap gap-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </div>
-      <div className="flex flex-row gap-2">
+      <div className="flex flex-row flex-wrap gap-2">
         {Array.from({ length: 4 }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </div>
 
-      <div className="flex flex-row gap-2">
+      <div className="flex flex-col lg:flex-row gap-2">
         {Array.from({ length: 2 }).map((_, i) => (
-          <Card key={i} className="grow shrink basis-0">
+          <Card key={i} className="grow shrink lg:basis-0">
             <div className="flex flex-col gap-2">
               <Skeleton className="h-6 w-56 rounded-md" />
               <Skeleton className="h-4 w-80 max-w-full rounded-md" />
@@ -436,8 +433,8 @@ export function ProfileSkeleton() {
           <Skeleton className="h-9 w-32 rounded-md" />
           <Skeleton className="h-9 w-32 rounded-md" />
         </div>
-        <div className="flex flex-col gap-4">
-          <div className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
+        <div className="flex flex-col gap-4 overflow-x-auto">
+          <div className="grid min-w-[40rem] grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center">
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="h-4 w-16 rounded-md" />
             <Skeleton className="h-4 w-12 rounded-md" />
@@ -446,7 +443,7 @@ export function ProfileSkeleton() {
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
+              className="grid min-w-[40rem] grid-cols-[1fr_12rem_11rem_14rem] gap-4 items-center"
             >
               <div className="flex items-center gap-2">
                 <Skeleton className="size-8 rounded-full shrink-0" />

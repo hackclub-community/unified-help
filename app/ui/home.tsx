@@ -63,18 +63,18 @@ export default function HomeUI({
     <div className="flex flex-col gap-2 w-full flex-1 min-h-0 overflow-y-auto">
       <div className="grow bg-radial-[at_25%_25%] dark:from-[#133856] light:from-[#338eda] to-transparent to-75%">
         <div className="flex flex-col w-full justify-between items-center gap-12 bg-radial-[at_75%_25%] dark:from-[#3e0e15] light:from-[#ec3750] to-transparent to-75% p-6 md:p-12">
-          <div className="flex flex-col gap-12 w-1/2 text-center justify-center items-center">
-            <p className="text-6xl">
+          <div className="flex flex-col gap-8 md:gap-12 w-full md:w-1/2 text-center justify-center items-center">
+            <p className="text-4xl md:text-6xl">
               All your{" "}
               <span className="text-[#ec3750] font-bold">Hack Club</span>{" "}
               support programs. <b>One place.</b>
             </p>
-            <p className="text-3xl text-muted">
+            <p className="text-xl md:text-3xl text-muted">
               Deploy full support bots, handle all your support tickets, and
               work together on Hack Club&apos;s official platform for support.
             </p>
 
-            <div className="flex gap-2 items-center">
+            <div className="flex flex-wrap justify-center gap-2 items-center">
               {session ? (
                 <Link href="/dashboard">
                   <Button size="lg">
@@ -144,9 +144,9 @@ export default function HomeUI({
           <HeroProductPreview />
         </div>
       </div>
-      <div className="flex flex-row px-32">
+      <div className="flex flex-row px-6 md:px-32">
         <div className="flex flex-col">
-          <h2 className="text-3xl font-bold">
+          <h2 className="text-2xl md:text-3xl font-bold">
             Less time on support. More time on making cool stuff.
           </h2>
           <p>
@@ -214,8 +214,8 @@ function HeroProductPreview() {
 
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
             <div className="shrink-0 flex flex-col gap-3 p-3 sm:p-4">
-              <div className="flex justify-between gap-2">
-                <h3 className="truncate text-sm font-semibold sm:text-base">
+              <div className="flex flex-wrap justify-between gap-2">
+                <h3 className="min-w-0 truncate text-sm font-semibold sm:text-base">
                   How do I make a Hack Club?
                 </h3>
                 <div className="flex shrink-0 items-center gap-1">
@@ -224,6 +224,7 @@ function HeroProductPreview() {
                     size="sm"
                     variant="ghost"
                     aria-label="Open in Slack"
+                    className="max-sm:hidden"
                   >
                     <FaSlack />
                   </Button>
@@ -232,6 +233,7 @@ function HeroProductPreview() {
                     size="sm"
                     variant="ghost"
                     aria-label="Assign helper"
+                    className="max-sm:hidden"
                   >
                     <UserPlusIcon />
                   </Button>
@@ -240,6 +242,7 @@ function HeroProductPreview() {
                     size="sm"
                     variant="ghost"
                     aria-label="Add tag"
+                    className="max-sm:hidden"
                   >
                     <TagIcon />
                   </Button>
@@ -430,7 +433,7 @@ function HeroMainSidebar() {
   ];
 
   return (
-    <div className="flex w-36 shrink-0 flex-col justify-between gap-2 border-r border-accent-background bg-background p-2 sm:w-48 sm:p-3">
+    <div className="hidden w-36 shrink-0 flex-col justify-between gap-2 border-r border-accent-background bg-background p-2 sm:flex sm:w-48 sm:p-3">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-1">
           <Button isIconOnly size="sm" variant="secondary" aria-label="Home">
@@ -497,7 +500,7 @@ function HeroTicketSidebar({
   activeStatus: "open" | "assigned" | "resolved";
 }) {
   return (
-    <div className="flex w-[30%] shrink-0 flex-col gap-2 border-r border-accent-background bg-background p-2 sm:p-3">
+    <div className="flex w-[40%] shrink-0 flex-col gap-2 border-r border-accent-background bg-background p-2 sm:w-[30%] sm:p-3">
       <div className="flex flex-col gap-2">
         <Tabs defaultSelectedKey="all" className="w-full">
           <Tabs.ListContainer>

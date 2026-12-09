@@ -34,7 +34,7 @@ export default function AddProgramUI() {
   }
 
   return (
-    <div className="flex flex-col gap-2 px-12 py-4 w-full h-full">
+    <div className="flex flex-col gap-2 px-4 md:px-12 py-4 w-full h-full">
       <h2 className="text-lg font-bold">Add Program</h2>
       <TextField type="text">
         <Label htmlFor="programName">Program name</Label>

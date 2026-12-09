@@ -225,7 +225,7 @@ export default function AddProgramUI({
               <FieldError>{errors.supportBotName}</FieldError>
             )}
           </TextField>
-          <div className="flex gap-2 w-full">
+          <div className="flex flex-col md:flex-row gap-2 w-full">
             <TextField
               type="text"
               variant="secondary"

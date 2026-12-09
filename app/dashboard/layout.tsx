@@ -24,7 +24,7 @@ export default function RootLayout({
     fetcher,
   );
   return (
-    <div className="flex w-full text-sm flex-1 min-h-0">
+    <div className="flex flex-col md:flex-row w-full text-sm flex-1 min-h-0">
       <Suspense>
         <Sidebar
           programId={params.programId ? String(params.programId) : undefined}
@@ -32,7 +32,7 @@ export default function RootLayout({
         />
       </Suspense>
 
-      <div className="flex flex-col gap-4 w-full min-h-0 overflow-hidden">
+      <div className="flex flex-col gap-4 flex-1 min-w-0 min-h-0 overflow-hidden">
         {children}
       </div>
     </div>

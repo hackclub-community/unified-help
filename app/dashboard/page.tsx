@@ -24,7 +24,7 @@ export default async function DashboardPage() {
   if (session?.user.id) user = await getUser(session?.user.id);
   if (!user) return <NotLoggedIn />;
   return (
-    <div className="flex flex-col gap-2 px-12 py-4 w-full flex-1 min-h-0 overflow-y-auto">
+    <div className="flex flex-col gap-2 px-4 md:px-12 py-4 w-full flex-1 min-h-0 overflow-y-auto">
       <h2 className="text-lg font-bold">Your Programs</h2>
       {!user.slackUser ? (
         <p>
@@ -36,8 +36,12 @@ export default async function DashboardPage() {
           <h2></h2>
           <div className="flex flex-row flex-wrap gap-4">
             {user.slackUser?.programs.map((p) => (
-              <Link href={`/dashboard/programs/${p.id}`} key={p.id}>
-                <Card className="w-96">
+              <Link
+                href={`/dashboard/programs/${p.id}`}
+                key={p.id}
+                className="w-full sm:w-96 max-w-full"
+              >
+                <Card className="w-full">
                   {p.logo && (
                     <Image
                       src={p.logo}
@@ -63,8 +67,12 @@ export default async function DashboardPage() {
       <p>View tickets for registered programs under Unified Help.</p>
       <div className="flex flex-row flex-wrap gap-4">
         {programs.map((p) => (
-          <Link href={`/dashboard/programs/${p.id}`} key={p.id}>
-            <Card className="w-96">
+          <Link
+            href={`/dashboard/programs/${p.id}`}
+            key={p.id}
+            className="w-full sm:w-96 max-w-full"
+          >
+            <Card className="w-full">
               {p.logo && (
                 <Image src={p.logo} alt="Program logo" width={32} height={32} />
               )}
@@ -76,8 +84,8 @@ export default async function DashboardPage() {
           </Link>
         ))}
         {user.isAdmin && (
-          <Link href="/dashboard/add-program">
-            <Card className="w-96 flex flex-row border-dashed border-2 border-muted">
+          <Link href="/dashboard/add-program" className="w-full sm:w-96 max-w-full">
+            <Card className="w-full flex flex-row border-dashed border-2 border-muted">
               <PlusSquareIcon width={16} />
               <b>Create program</b>
             </Card>
