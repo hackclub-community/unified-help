@@ -28,7 +28,7 @@ export async function generateMetadata({
     };
   }
   return {
-    title: `${ticket ? (getShortTitle(ticket.message).length > 0 ? getShortTitle(ticket.message) : "View ticket") : "View ticket"} | ${ticket ? ticket.program.name : ""}`,
+    title: `${ticket ? (getShortTitle(ticket.message).length > 0 ? getShortTitle(ticket.message) : "View ticket") : "View ticket"} - ${ticket ? ticket.program.name : ""}`,
     description: ticket
       ? ticket.message
       : "View this ticket from Unified Help.",

@@ -144,24 +144,6 @@ export default function HomeUI({
           <HeroProductPreview />
         </div>
       </div>
-      <div className="flex flex-row px-6 md:px-32">
-        <div className="flex flex-col">
-          <h2 className="text-2xl md:text-3xl font-bold">
-            Less time on support. More time on making cool stuff.
-          </h2>
-          <p>
-            Support is tedious. Digging through endless amounts of jumbled
-            tickets, all with various statuses, takes a lot of time. Time you
-            could&apos;ve spent maintaining your program.
-          </p>
-          <p>
-            Unified Help puts your tickets front and center, providing a web
-            frontend for your support channel. It allows your support team to
-            filter and sort through tickets, manage their own support workload,
-            and reply to tickets.
-          </p>
-        </div>
-      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { Toast } from "@heroui/react";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Unified Help",
+    template: "%s - Unified Help",
     default: "Unified Help",
   },
   description: "All your Hack Club support tickets, under one roof",
