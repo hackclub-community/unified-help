@@ -1,4 +1,6 @@
 "use client";
+import "@hackclub/theme/tokens.css";
+import "@hackclub/theme/fonts.css";
 import { GlobalStats, ProgramWithCount } from "../lib/types";
 import {
   Avatar,
@@ -12,6 +14,7 @@ import {
   Tabs,
   TextArea,
   ToggleButton,
+  useTheme,
 } from "@heroui/react";
 import {
   CheckIcon,
@@ -19,13 +22,8 @@ import {
   CircleIcon,
   ChevronDownIcon,
   FilterIcon,
-  MousePointer2Icon,
-  PencilLineIcon,
-  ReplyIcon,
-  RocketIcon,
   SearchIcon,
   SendIcon,
-  SparklesIcon,
   InboxIcon,
   LayoutDashboardIcon,
   PodiumIcon,
@@ -38,7 +36,7 @@ import {
 } from "lucide-react";
 import { FaSlack } from "react-icons/fa";
 import Image from "next/image";
-import SignInButton from "@/app/ui/sign-in-button";
+import Link from "next/link";
 import Marquee from "react-fast-marquee";
 import { useEffect, useState } from "react";
 import {
@@ -48,8 +46,8 @@ import {
   useSpring,
   useTransform,
 } from "motion/react";
-import Link from "next/link";
 import { authClient } from "../lib/auth-client";
+
 export default function HomeUI({
   stats,
   programs,
@@ -58,92 +56,200 @@ export default function HomeUI({
   programs: ProgramWithCount[];
 }) {
   const { data: session } = authClient.useSession();
+  const { resolvedTheme, setTheme } = useTheme("dark");
+  const [signingIn, setSigningIn] = useState(false);
+
+  useEffect(() => {
+    void import("@hackclub/theme");
+  }, []);
+
+  async function handleSignIn() {
+    setSigningIn(true);
+    const { error } = await authClient.signIn.oauth2({
+      providerId: "hackclub",
+      callbackURL: "/dashboard",
+    });
+    if (error) setSigningIn(false);
+  }
 
   return (
-    <div className="flex flex-col gap-2 w-full flex-1 min-h-0 overflow-y-auto">
-      <div className="grow bg-radial-[at_25%_25%] dark:from-[#133856] light:from-[#338eda] to-transparent to-75%">
-        <div className="flex flex-col w-full justify-between items-center gap-12 bg-radial-[at_75%_25%] dark:from-[#3e0e15] light:from-[#ec3750] to-transparent to-75% p-6 md:p-12">
-          <div className="flex flex-col gap-8 md:gap-12 w-full md:w-1/2 text-center justify-center items-center">
-            <p className="text-4xl md:text-6xl">
-              All your{" "}
-              <span className="text-[#ec3750] font-bold">Hack Club</span>{" "}
-              support programs. <b>One place.</b>
-            </p>
-            <p className="text-xl md:text-3xl text-muted">
+    <div className="flex flex-col w-full flex-1 min-h-0 overflow-y-auto bg-background text-foreground">
+      <hc-nav
+        sticky
+        label="Main"
+        className="before:absolute before:inset-0 before:-z-10 before:content-[''] before:backdrop-blur-md"
+      >
+        <Link
+          slot="logo"
+          href="/"
+          className="flex items-center gap-2 text-foreground no-underline"
+        >
+          <Image
+            src="https://assets.hackclub.com/flag-standalone.svg"
+            alt="Hack Club logo"
+            width={60}
+            height={60}
+            unoptimized
+          />
+          <span className="text-lg text-muted">×</span>
+          <Image
+            src="/assets/logo.svg"
+            alt="Unified Help logo"
+            width={28}
+            height={28}
+          />
+          <span className="font-bold">Unified Help</span>
+        </Link>
+        <a href="#programs">Programs</a>
+        <a
+          href="https://github.com/normalperson543/unified-help"
+          target="_blank"
+          rel="noreferrer"
+        >
+          GitHub
+        </a>
+        {session ? (
+          <hc-button slot="cta" size="sm" href="/dashboard">
+            Dashboard
+          </hc-button>
+        ) : (
+          <hc-button
+            slot="cta"
+            size="sm"
+            onClick={handleSignIn}
+            disabled={signingIn || undefined}
+          >
+            {signingIn ? "Signing in…" : "Log in"}
+          </hc-button>
+        )}
+      </hc-nav>
+
+      <hc-grid-paper>
+        <div className="flex flex-col w-full justify-between items-center gap-12 px-6 pt-16 pb-12 md:px-12 md:pt-24">
+          <div className="flex flex-col gap-8 md:gap-10 w-full md:w-3/4 justify-center">
+            <div className="flex flex-col gap-4">
+              <hc-heading level={1} size="display">
+                All your{" "}
+                <hc-gradient-text variant="brand">Hack Club</hc-gradient-text>{" "}
+                support programs. One place.
+              </hc-heading>
+            </div>
+            <p className="text-xl md:text-2xl text-muted max-w-3xl">
               Deploy full support bots, handle all your support tickets, and
               work together on Hack Club&apos;s official platform for support.
             </p>
 
-            <div className="flex flex-wrap justify-center gap-2 items-center">
+            <div className="flex flex-wrap gap-3 items-center">
               {session ? (
-                <Link href="/dashboard">
-                  <Button size="lg">
-                    <RocketIcon />
-                    Launch
-                  </Button>
-                </Link>
+                <hc-button size="lg" arrow href="/dashboard">
+                  Launch
+                </hc-button>
               ) : (
-                <SignInButton>
-                  <RocketIcon />
-                  Sign in with Hack Club
-                </SignInButton>
+                <hc-button
+                  size="lg"
+                  arrow
+                  onClick={handleSignIn}
+                  disabled={signingIn || undefined}
+                >
+                  {signingIn ? "Signing in…" : "Sign in with Hack Club"}
+                </hc-button>
               )}
-              <Link href="/dashboard/add-program" target="_blank">
-                <Button variant="secondary" size="lg">
-                  <PencilLineIcon />
-                  Get Unified Help for your program
-                </Button>
-              </Link>
-              <Link
+              <hc-button
+                size="lg"
+                variant="secondary"
+                href="/dashboard/add-program"
+                target="_blank"
+              >
+                Get Unified Help for your program
+              </hc-button>
+              <hc-button
+                size="lg"
+                variant="outline"
                 href="https://github.com/normalperson543/unified-help"
                 target="_blank"
               >
-                <Button variant="secondary" size="lg">
-                  <Image
-                    src="/assets/github.svg"
-                    width={16}
-                    height={16}
-                    alt="GitHub logo"
-                  />
-                  Contribute on GitHub
-                </Button>
-              </Link>
+                <Image
+                  slot="start"
+                  src="/assets/github.svg"
+                  width={20}
+                  height={20}
+                  alt=""
+                />
+                Contribute on GitHub
+              </hc-button>
             </div>
-            <div className="flex flex-col gap-6">
+
+            <div className="flex flex-col gap-6 w-full">
               <div className="flex flex-col gap-3">
-                <h2 className="text-xl font-bold text-muted uppercase tracking-widest">
+                <hc-kicker color="muted">
                   Trusted by your favorite programs
-                </h2>
+                </hc-kicker>
                 <p className="text-muted">
                   Unified Help is not affiliated or endorsed with any of these
                   programs.
                 </p>
               </div>
-              <Marquee pauseOnHover>
-                <div className="flex flex-row gap-8">
-                  {programs.map((p) =>
-                    p.logo ? (
-                      <Image
-                        key={p.id}
-                        src={p.logo}
-                        alt="Program logo"
-                        width={32}
-                        height={32}
-                        className="grayscale"
-                      />
-                    ) : (
-                      <p key={p.id} className="text-muted">
-                        {p.name}
-                      </p>
-                    ),
-                  )}
-                </div>
-              </Marquee>
+              <div id="programs">
+                <Marquee pauseOnHover>
+                  <div className="flex flex-row gap-8">
+                    {programs.map((p) =>
+                      p.logo ? (
+                        <Image
+                          key={p.id}
+                          src={p.logo}
+                          alt="Program logo"
+                          width={32}
+                          height={32}
+                          className="grayscale"
+                        />
+                      ) : (
+                        <p key={p.id} className="text-muted">
+                          {p.name}
+                        </p>
+                      ),
+                    )}
+                  </div>
+                </Marquee>
+              </div>
             </div>
           </div>
           <HeroProductPreview />
         </div>
-      </div>
+      </hc-grid-paper>
+
+      <hc-footer logo-href="/">
+        <p slot="about">
+          Unified Help is a community-built platform for handling support across
+          Hack Club&apos;s programs.
+        </p>
+        <hc-footer-column heading="Unified Help">
+          <a href="/dashboard">Dashboard</a>
+          <a href="/dashboard/add-program">Add your program</a>
+          <a
+            href="https://github.com/normalperson543/unified-help"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub
+          </a>
+        </hc-footer-column>
+        <hc-footer-column heading="Hack Club">
+          <a href="https://hackclub.com" target="_blank" rel="noreferrer">
+            Website
+          </a>
+          <a
+            href="https://hackclub.com/brand/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Brand guide
+          </a>
+          
+        </hc-footer-column>
+        <p slot="legal">
+          © 2026 Hack Club. Registered under <Link href="https://the.hackfoundation.org/" className="underline" target="_blank">The Hack Foundation</Link>, a 501(c)(3) nonprofit (EIN: 81-2908499).
+        </p>
+      </hc-footer>
     </div>
   );
 }
@@ -189,7 +295,7 @@ function HeroProductPreview() {
 
   return (
     <div className="relative w-full max-w-5xl xl:w-4/5 xl:max-w-none py-8 sm:py-12">
-      <Card className="relative overflow-visible p-0 shadow-2xl">
+      <Card className="relative overflow-visible p-0 [box-shadow:var(--hc-shadow-raised)] rounded-[var(--hc-radius-card)]">
         <div className="flex min-h-150 w-full text-[10px] sm:text-xs">
           <HeroMainSidebar />
           <HeroTicketSidebar activeStatus={activeStatus} />
@@ -664,19 +770,4 @@ function HeroPost({
       </div>
     </div>
   );
-}
-
-function AnimatedCounter({ end }: { end: number }) {
-  // this part is claude code but i didn't spend too much time on it
-  const motionValue = useMotionValue(0);
-  const spring = useSpring(motionValue, {
-    damping: 30,
-    stiffness: 100,
-  });
-  const display = useTransform(spring, (v) => Math.round(v).toLocaleString());
-
-  useEffect(() => {
-    motionValue.set(end);
-  }, [end, motionValue]);
-  return <motion.span>{display}</motion.span>;
 }

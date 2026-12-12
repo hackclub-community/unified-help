@@ -115,74 +115,125 @@ const NewMessagesDivider = () => (
   </div>
 );
 
-// Placeholder for a single post (avatar + name + message lines).
-const PostSkeleton = ({ lines }: { lines: number }) => (
-  <div className="flex gap-4 w-full">
-    <Skeleton className="size-8 rounded-full shrink-0" />
-    <div className="flex flex-col gap-2 w-full">
-      <Skeleton className="h-4 w-32 rounded-md" />
-      {Array.from({ length: lines }).map((_, i) => (
-        <Skeleton
-          key={i}
-          className={`h-4 rounded-md ${i === lines - 1 ? "w-2/3" : "w-full"}`}
-        />
-      ))}
-    </div>
+// Quiet inline event (resolved / reopened) rendered between posts.
+const TicketEvent = ({
+  icon: Icon,
+  tone,
+  date,
+  children,
+}: {
+  icon: typeof CheckIcon;
+  tone: string;
+  date: Date;
+  children: React.ReactNode;
+}) => (
+  <div className="flex items-center gap-3 text-xs text-muted">
+    <span className="h-px flex-1 bg-border" />
+    <span className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-center">
+      <Icon className={`size-3.5 shrink-0 ${tone}`} />
+      {children}
+      <time
+        dateTime={date.toISOString()}
+        title={date.toLocaleString()}
+        className="opacity-70"
+      >
+        {timeAgo(date)}
+      </time>
+    </span>
+    <span className="h-px flex-1 bg-border" />
   </div>
 );
 
-// Mirrors the real ticket layout (header, posts, optional reply area) so the
-// page doesn't shift when the ticket arrives or when switching tickets.
+// Placeholder for a single post, mirroring Post: avatar beside a bubble with a
+// meta line below it. `mine` posts are right-aligned with no avatar.
+const PostSkeleton = ({ lines, mine = false }: { lines: number; mine?: boolean }) => {
+  const column = (
+    <div
+      className={`flex flex-col gap-1 min-w-0 max-w-[80%] ${mine ? "items-end" : "items-start"}`}
+    >
+      <div className="flex flex-col gap-2 w-full py-3 px-4">
+        {Array.from({ length: lines }).map((_, i) => (
+          <Skeleton
+            key={i}
+            className={`h-4 rounded-md ${i === lines - 1 && lines > 1 ? "w-2/3" : "w-full"}`}
+          />
+        ))}
+      </div>
+      <Skeleton className="h-4 w-20 rounded-md" />
+    </div>
+  );
+
+  if (mine) return <div className="flex w-full justify-end">{column}</div>;
+
+  return (
+    <div className="flex gap-3 items-start w-full">
+      <Skeleton className="size-10 rounded-full shrink-0" />
+      {column}
+    </div>
+  );
+};
+
+// Mirrors the real ticket layout (nav bar, header, posts, optional reply area)
+// so the page doesn't shift when the ticket arrives or when switching tickets.
 export function TicketSkeleton({ showReply }: { showReply: boolean }) {
   return (
     <>
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2 border-b">
-        <div className="flex gap-2">
+      <div className="shrink-0 flex items-center justify-between gap-2 px-2 sm:px-4 py-2 border-b">
+        <div className="flex items-center gap-2">
+          <Skeleton className="size-8 rounded-md md:hidden" />
           <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-20 rounded-md" />
         </div>
-        <Skeleton className="h-4 w-24 rounded-md" />
-        <Skeleton className="size-8 rounded-md" />
+        <Skeleton className="h-4 w-20 rounded-md" />
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-8 w-20 rounded-md" />
+          <Skeleton className="size-8 rounded-md" />
+        </div>
       </div>
       <div className="shrink-0 flex flex-col gap-4 p-4 rounded-t-3xl">
-        <div className="flex justify-between gap-4">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
           <Skeleton className="h-7 w-72 max-w-full rounded-md" />
-          <div className="flex gap-2 items-center shrink-0">
-            <Skeleton className="h-9 w-24 rounded-md" />
-            <Skeleton className="size-9 rounded-md" />
-            <Skeleton className="size-9 rounded-md" />
+          <div className="flex flex-wrap gap-2 items-center shrink-0">
+            <Skeleton className="size-10 rounded-md" />
+            <Skeleton className="size-10 rounded-md" />
+            <Skeleton className="size-10 rounded-md" />
           </div>
         </div>
-        <div className="flex justify-between gap-4">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-2">
           <div className="flex gap-3 min-w-0">
-            <div className="flex -space-x-2">
-              <Skeleton className="size-8 rounded-full shrink-0" />
-              <Skeleton className="size-8 rounded-full shrink-0" />
+            <div className="flex flex-row -space-x-2 shrink-0">
+              <Skeleton className="size-8 rounded-full" />
+              <Skeleton className="size-8 rounded-full" />
             </div>
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-4 w-24 rounded-md" />
-              <div className="flex gap-2">
+            <div className="flex flex-col gap-2 min-w-0">
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-6 w-28 rounded-md" />
+                <Skeleton className="h-6 w-20 rounded-md" />
+              </div>
+              <div className="flex gap-2 items-center flex-wrap">
                 <Skeleton className="h-6 w-16 rounded-full" />
               </div>
             </div>
           </div>
           <div className="flex flex-col items-end gap-1 shrink-0">
-            <Skeleton className="h-4 w-16 rounded-md" />
+            <Skeleton className="h-6 w-20 rounded-md" />
           </div>
         </div>
       </div>
       <div className="relative flex flex-col gap-4 flex-1 min-h-0 overflow-y-auto">
         <div className="flex flex-col gap-4 p-4">
           <PostSkeleton lines={4} />
-          <PostSkeleton lines={2} />
+          <PostSkeleton lines={2} mine />
           <PostSkeleton lines={3} />
         </div>
       </div>
       {showReply && (
         <div className="shrink-0 p-4 border-t">
-          <div className="flex gap-3 items-center">
-            <Skeleton className="h-10 w-full rounded-md" />
-            <Skeleton className="h-10 w-20 rounded-md shrink-0" />
+          <div className="flex flex-col gap-2 w-full">
+            <div className="flex gap-3 items-center">
+              <Skeleton className="h-10 w-full rounded-md" />
+              <Skeleton className="h-10 w-20 rounded-md shrink-0" />
+            </div>
+            <Skeleton className="h-5 w-36 rounded-md" />
           </div>
         </div>
       )}
@@ -1131,14 +1182,14 @@ export default function TicketUI({
                 );
                 if (m && r.slackUser.isBot) {
                   return (
-                    <div
+                    <TicketEvent
                       key={r.id}
-                      className="flex flex-row gap-1 items-center p-4 bg-green-50 border border-green-200 dark:bg-green-950 dark:border-green-700 rounded-md"
+                      icon={CheckIcon}
+                      tone="text-success"
+                      date={new Date(r.dateCreated)}
                     >
-                      <CheckIcon />
-                      {m.friendlyMessage} on{" "}
-                      {new Date(r.dateCreated).toLocaleString()}
-                    </div>
+                      {m.friendlyMessage}
+                    </TicketEvent>
                   );
                 }
                 if (
@@ -1155,30 +1206,24 @@ export default function TicketUI({
                   ) {
                     const resolver = r.resolver;
                     return (
-                      <div
+                      <TicketEvent
                         key={r.id}
-                        className="flex flex-row gap-1 items-center p-4 bg-green-50 border border-green-200 dark:bg-green-950 dark:border-green-700 rounded-md"
+                        icon={CheckIcon}
+                        tone="text-success"
+                        date={new Date(r.dateCreated)}
                       >
-                        <CheckIcon />
-                        Marked as <b>resolved</b> on{" "}
-                        {new Date(r.dateCreated).toLocaleString()} by{" "}
-                        {resolver ? (
-                          <b>{resolver.username}</b>
-                        ) : (
-                          "a non-indexed user"
-                        )}
+                        Resolved by
+                        <span className="font-medium text-foreground">
+                          {resolver ? resolver.username : "a non-indexed user"}
+                        </span>
                         {resolver && resolver.id === ticket.slackUserId && (
-                          <Chip variant="primary" color="accent">
-                            OP
-                          </Chip>
+                          <span className="text-accent">· OP</span>
                         )}
                         {resolver &&
                           resolver.programs.some((p) => p.id === programId) && (
-                            <Chip variant="primary" color="success">
-                              Helper
-                            </Chip>
+                            <span className="text-success">· Helper</span>
                           )}
-                      </div>
+                      </TicketEvent>
                     );
                   }
                   if (
@@ -1189,30 +1234,24 @@ export default function TicketUI({
                   ) {
                     const reopener = r.reopener;
                     return (
-                      <div
+                      <TicketEvent
                         key={r.id}
-                        className="flex flex-row gap-1 items-center p-4 bg-orange-50 border border-orange-200 dark:bg-orange-950 dark:border-orange-700 rounded-md"
+                        icon={CircleAlertIcon}
+                        tone="text-warning"
+                        date={new Date(r.dateCreated)}
                       >
-                        <CircleAlertIcon />
-                        <b>Reopened</b> on{" "}
-                        {new Date(r.dateCreated).toLocaleString()} by{" "}
-                        {reopener ? (
-                          <b>{reopener.username}</b>
-                        ) : (
-                          "a non-indexed user"
-                        )}
+                        Reopened by
+                        <span className="font-medium text-foreground">
+                          {reopener ? reopener.username : "a non-indexed user"}
+                        </span>
                         {reopener && reopener.id === ticket.slackUserId && (
-                          <Chip variant="primary" color="accent">
-                            OP
-                          </Chip>
+                          <span className="text-accent">· OP</span>
                         )}
                         {reopener &&
                           reopener.programs.some((p) => p.id === programId) && (
-                            <Chip variant="primary" color="success">
-                              Helper
-                            </Chip>
+                            <span className="text-success">· Helper</span>
                           )}
-                      </div>
+                      </TicketEvent>
                     );
                   }
                   if (

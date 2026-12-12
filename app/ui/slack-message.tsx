@@ -30,7 +30,7 @@ interface SlackPattern {
   render: (match: RegExpMatchArray, key: number) => ReactNode;
 }
 
-export interface SlackMessageProps {
+interface SlackMessageProps {
   text: string;
 }
 
@@ -417,7 +417,7 @@ function parseSlackText(
 
 // ---------- Component ----------
 
-export function SlackMessage({ text }: SlackMessageProps) {
+function SlackMessage({ text }: SlackMessageProps) {
   const { users, channels, emojis } = useResolvedEntities(text);
   const lines = text.split("\n");
 

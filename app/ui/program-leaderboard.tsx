@@ -269,7 +269,7 @@ export function ProgramLeaderboardSkeleton({
   );
 }
 
-export function LeaderboardTableSkeleton() {
+function LeaderboardTableSkeleton() {
   return (
     <div className="flex flex-col gap-4 overflow-x-auto">
       <div className="grid min-w-[40rem] grid-cols-[3rem_1fr_8rem_7rem_7rem_7rem] gap-4 items-center">
