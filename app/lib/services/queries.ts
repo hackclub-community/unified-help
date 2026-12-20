@@ -1,3 +1,4 @@
+'use server'
 // Read queries for the MCP server. Like the web app, any signed-in user can
 // read tickets and stats; internal notes need helper access to the program.
 import { Prisma } from "@/generated/prisma/client";
@@ -681,19 +682,26 @@ export async function getSlaReport(opts: {
 
 // ---- Export ----
 
-export async function exportTickets(opts: {
-  programId?: string;
-  oldest: Date;
-  newest: Date;
-  statuses?: StatusName[];
-  includeReplies: boolean;
-  cursor?: string;
-  limit: number;
-}) {
-  const programId = scopeProgramId(opts.programId);
+export async function exportTickets(
+  actor: Actor,
+  opts: {
+    programId?: string;
+    oldest: Date;
+    newest: Date;
+    statuses?: StatusName[];
+    includeReplies: boolean;
+    cursor?: string;
+    limit: number;
+  },
+) {
+  const helping = await helperProgramIds(actor);
+  const requested = scopeProgramId(opts.programId);
+  if (requested && !helping.includes(requested))
+    throw new ServiceError("unauthorized");
+  const programIds = requested ? [requested] : helping;
   const rows = await prisma.ticket.findMany({
     where: {
-      programId,
+      programId: { in: programIds },
       dateCreated: { gte: opts.oldest, lte: opts.newest },
       ...(opts.statuses?.length
         ? { status: { in: opts.statuses.map(statusNumber) } }

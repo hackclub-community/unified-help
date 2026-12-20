@@ -240,7 +240,6 @@ export function registerTools(server: McpServer) {
   );
 
   // ------------------------------------------------------- ticket handling
-/*
   server.registerTool(
     "reply_to_ticket",
     {
@@ -261,7 +260,6 @@ export function registerTools(server: McpServer) {
         return { posted: true, ...result };
       }),
   );
-
   server.registerTool(
     "resolve_ticket",
     {
@@ -303,7 +301,6 @@ export function registerTools(server: McpServer) {
         return { reopened: true };
       }),
   );
-*/
   server.registerTool(
     "assign_ticket",
     {
@@ -741,7 +738,7 @@ export function registerTools(server: McpServer) {
     {
       title: "Export tickets",
       description:
-        "Bulk export of tickets with full question text and (optionally) every reply, oldest first, for analysis such as finding common questions or writing FAQs. Page with `cursor` from the previous response's nextCursor.",
+        "Bulk export of tickets from the programs you help with, with full question text and (optionally) every reply, oldest first, for analysis such as finding common questions or writing FAQs. Page with `cursor` from the previous response's nextCursor.",
       inputSchema: z.object({
         programId: programIdSchema.optional(),
         statuses: z.array(statusSchema).optional(),
@@ -754,11 +751,11 @@ export function registerTools(server: McpServer) {
     },
     async ({ programId, statuses, includeReplies, cursor, limit, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const actor = await actorFromContext(ctx);
         const { oldest, newest } = parseRange(range);
         return {
           range: describeRange(oldest, newest),
-          ...(await queries.exportTickets({
+          ...(await queries.exportTickets(actor, {
             programId,
             oldest,
             newest,
