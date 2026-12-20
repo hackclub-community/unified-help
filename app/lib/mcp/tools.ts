@@ -240,7 +240,7 @@ export function registerTools(server: McpServer) {
   );
 
   // ------------------------------------------------------- ticket handling
-
+/*
   server.registerTool(
     "reply_to_ticket",
     {
@@ -303,7 +303,7 @@ export function registerTools(server: McpServer) {
         return { reopened: true };
       }),
   );
-
+*/
   server.registerTool(
     "assign_ticket",
     {
@@ -426,7 +426,7 @@ export function registerTools(server: McpServer) {
         return { untagged: true };
       }),
   );
-
+/*
   server.registerTool(
     "refresh_ticket_thread",
     {
@@ -475,7 +475,7 @@ export function registerTools(server: McpServer) {
         return { deleted: ticketId };
       }),
   );
-
+*/
   // ------------------------------------------------------------- stats
 
   server.registerTool(

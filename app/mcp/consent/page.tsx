@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BotIcon, TriangleAlertIcon } from "lucide-react";
+import { TriangleAlertIcon } from "lucide-react";
 import { prisma } from "@/app/lib/prisma";
 import { getSession } from "@/app/lib/session";
 import NotLoggedIn from "@/app/ui/not-logged-in";
@@ -48,7 +48,8 @@ export default async function McpConsentPage({
   if (!session?.user?.id) return <NotLoggedIn />;
 
   const { consent_code: consentCode } = await searchParams;
-  if (!consentCode) return <Problem message="The request is missing its code." />;
+  if (!consentCode)
+    return <Problem message="The request is missing its code." />;
 
   const verification = await prisma.verification.findFirst({
     where: { identifier: consentCode },
@@ -70,7 +71,9 @@ export default async function McpConsentPage({
   // The code was created for whoever was signed in when the client started
   // the flow; refuse it for anyone else.
   if (pending.userId !== session.user.id) {
-    return <Problem message="This request was started by a different account." />;
+    return (
+      <Problem message="This request was started by a different account." />
+    );
   }
 
   const client = await prisma.oauthApplication.findUnique({
@@ -93,8 +96,10 @@ export default async function McpConsentPage({
 
   return (
     <Shell>
-      <BotIcon className="text-orange-500" />
-      <p className="font-bold text-2xl">Allow an AI client to use Unified Help as you?</p>
+      <TriangleAlertIcon className="text-orange-500" />
+      <p className="font-bold text-2xl">
+        Allow an AI client to use Unified Help as you?
+      </p>
       <div className="flex flex-col gap-1">
         <p>
           A client calling itself{" "}
@@ -109,19 +114,16 @@ export default async function McpConsentPage({
         </p>
       </div>
       <div className="flex flex-col gap-1">
-        <p className="font-bold">It will be able to:</p>
-        <ul className="list-disc pl-5">
-          <li>Read tickets, internal notes and stats you can see</li>
-          <li>
-            Reply in Slack threads as you, and resolve, reopen, assign and tag
-            tickets in programs you help with
-          </li>
-          <li>Anything else your Unified Help permissions allow</li>
-        </ul>
+        <p className="font-bold">
+          It will be able to read tickets, internal notes and stats you can see.
+        </p>
       </div>
       <p className="text-muted">
         Only approve if you just started connecting an AI client yourself and
-        you recognise where access is being sent. If you didn&apos;t, deny.
+        you recognize where access is being sent. If you didn&apos;t, deny.
+      </p>
+      <p className="text-muted">
+        Warning: Unified Help MCP is in early alpha. Use with caution.
       </p>
       <ConsentButtons consentCode={consentCode} />
     </Shell>
