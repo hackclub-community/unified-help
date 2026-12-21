@@ -12,6 +12,7 @@ import {
   parseRange,
   programIdSchema,
   rangeSchema,
+  readScope,
   run,
   statusSchema,
 } from "./helpers";
@@ -105,8 +106,8 @@ export function registerTools(server: McpServer) {
     },
     async ({ query, programId }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
-        return queries.searchUsers(query, programId);
+        const allowed = await readScope(await actorFromContext(ctx), programId);
+        return queries.searchUsers(query, allowed, programId);
       }),
   );
 
@@ -145,6 +146,7 @@ export function registerTools(server: McpServer) {
         };
         return queries.listTickets(actor, {
           ...input,
+          allowedProgramIds: await readScope(actor, input.programId),
           createdAfter: date(input.createdAfter),
           createdBefore: date(input.createdBefore),
           limit: input.limit ?? 25,
@@ -192,9 +194,10 @@ export function registerTools(server: McpServer) {
     },
     async (input, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const actor = await actorFromContext(ctx);
         return queries.searchTickets({
           ...input,
+          allowedProgramIds: await readScope(actor, input.programId),
           includeReplies: input.includeReplies ?? true,
           limit: input.limit ?? 20,
         });
@@ -217,7 +220,7 @@ export function registerTools(server: McpServer) {
     },
     async ({ ticketId, text, programId, limit }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const actor = await actorFromContext(ctx);
         let question = text ?? "";
         let program = programId;
         if (ticketId) {
@@ -229,12 +232,14 @@ export function registerTools(server: McpServer) {
           question = `${t.message} ${question}`;
           program ??= t.programId;
         }
+        const allowedProgramIds = await readScope(actor, program);
         if (!question.trim()) throw new ServiceError("Give a ticketId or text");
         return queries.findSimilarResolvedTickets({
           text: question,
           programId: program,
           excludeTicketId: ticketId,
           limit: limit ?? 5,
+          allowedProgramIds,
         });
       }),
   );
@@ -487,12 +492,13 @@ export function registerTools(server: McpServer) {
     async ({ programId, ...range }, ctx: ToolContext) =>
       run(async () => {
         const actor = await actorFromContext(ctx);
+        const allowed = await readScope(actor, programId);
         const { oldest, newest } = parseRange(range);
         const [counts, hang, resolve, activity] = await Promise.all([
-          stats.getStatusCounts(programId, oldest, newest, actor.slackId),
-          stats.getHangTime(programId, oldest, newest),
-          stats.getResolveTime(programId, oldest, newest),
-          stats.getProgramReplyActivity(programId, oldest, newest),
+          stats.getStatusCounts(programId, oldest, newest, actor.slackId, allowed),
+          stats.getHangTime(programId, oldest, newest, allowed),
+          stats.getResolveTime(programId, oldest, newest, allowed),
+          stats.getProgramReplyActivity(programId, oldest, newest, allowed),
         ]);
         return {
           programId,
@@ -513,17 +519,17 @@ export function registerTools(server: McpServer) {
     {
       title: "Global stats",
       description:
-        "Totals across all of Unified Help (programs, tickets, replies, helpers, users) plus each program's ticket counts by status over a date range.",
+        "Totals across the programs you help with (programs, tickets, replies, helpers) plus each of those programs' ticket counts by status over a date range.",
       inputSchema: z.object(rangeSchema),
       annotations: READ,
     },
     async (range, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const allowed = await readScope(await actorFromContext(ctx));
         const { oldest, newest } = parseRange(range);
         const [totals, distribution] = await Promise.all([
-          stats.getAllStats(),
-          stats.getProgramTicketDistribution(oldest, newest),
+          stats.getScopedTotals(allowed),
+          stats.getProgramTicketDistribution(oldest, newest, allowed),
         ]);
         return {
           allTimeTotals: totals,
@@ -555,9 +561,9 @@ export function registerTools(server: McpServer) {
     },
     async ({ programId, limit, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const allowed = await readScope(await actorFromContext(ctx), programId);
         const { oldest, newest } = parseRange(range);
-        const users = await stats.getResolvedTicketsCount(programId, oldest, newest);
+        const users = await stats.getResolvedTicketsCount(programId, oldest, newest, allowed);
         return {
           range: describeRange(oldest, newest),
           helpers: users
@@ -589,7 +595,7 @@ export function registerTools(server: McpServer) {
     },
     async ({ slackUserId, programId, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const allowed = await readScope(await actorFromContext(ctx), programId);
         const { oldest, newest } = parseRange(range);
         const user = await prisma.slackUser.findUnique({
           where: { id: slackUserId },
@@ -597,23 +603,27 @@ export function registerTools(server: McpServer) {
             id: true,
             username: true,
             isBot: true,
-            programs: { select: { id: true, name: true } },
-            _count: { select: { createdTickets: true } },
+            programs: {
+              where: { id: { in: allowed } },
+              select: { id: true, name: true },
+            },
           },
         });
         if (!user) throw new ServiceError("Slack user not found");
-        const [replies, resolvedAllTime, firstResponse, resolve, activity] =
+        const scope = stats.programScope(programId, allowed);
+        const [asked, replies, resolvedAllTime, firstResponse, resolve, activity] =
           await Promise.all([
-            stats.getUserRepliesCount(slackUserId, programId),
-            stats.getAllAssignedAndResolvedTicketsCount(slackUserId, programId),
-            stats.getUserFirstResponseTime(slackUserId, oldest, newest, programId),
-            stats.getUserResolveTime(slackUserId, oldest, newest, programId),
-            stats.getUserAnswerActivity(slackUserId, programId),
+            prisma.ticket.count({ where: { slackUserId, programId: scope } }),
+            stats.getUserRepliesCount(slackUserId, programId, allowed),
+            stats.getAllAssignedAndResolvedTicketsCount(slackUserId, programId, allowed),
+            stats.getUserFirstResponseTime(slackUserId, oldest, newest, programId, allowed),
+            stats.getUserResolveTime(slackUserId, oldest, newest, programId, allowed),
+            stats.getUserAnswerActivity(slackUserId, programId, allowed),
           ]);
         return {
           user: { id: user.id, username: user.username, isBot: user.isBot },
           helperOf: user.programs,
-          ticketsAsked: user._count.createdTickets,
+          ticketsAsked: asked,
           allTime: { replies, ticketsResolvedWhileAssigned: resolvedAllTime },
           range: describeRange(oldest, newest),
           firstResponseSeconds: firstResponse,
@@ -642,7 +652,7 @@ export function registerTools(server: McpServer) {
     },
     async ({ programIds, interval, splitByProgram, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const allowed = await readScope(await actorFromContext(ctx));
         const { oldest, newest } = parseRange({ days: 90, ...range });
         const iv = interval ?? "week";
         const maxBuckets = 400;
@@ -654,6 +664,7 @@ export function registerTools(server: McpServer) {
           range: describeRange(oldest, newest),
           series: await stats.getTicketTimeseries({
             programIds,
+            allowed,
             oldest,
             newest,
             interval: iv,
@@ -677,8 +688,12 @@ export function registerTools(server: McpServer) {
     },
     async ({ programId, oldestLimit }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
-        return queries.getBacklogOverview({ programId, oldestLimit: oldestLimit ?? 10 });
+        const actor = await actorFromContext(ctx);
+        return queries.getBacklogOverview({
+          programId,
+          oldestLimit: oldestLimit ?? 10,
+          allowedProgramIds: await readScope(actor, programId),
+        });
       }),
   );
 
@@ -698,7 +713,7 @@ export function registerTools(server: McpServer) {
     },
     async ({ programId, thresholdMinutes, limit, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const actor = await actorFromContext(ctx);
         const { oldest, newest } = parseRange(range);
         return {
           range: describeRange(oldest, newest),
@@ -708,6 +723,7 @@ export function registerTools(server: McpServer) {
             oldest,
             newest,
             limit: limit ?? 10,
+            allowedProgramIds: await readScope(actor, programId),
           })),
         };
       }),
@@ -724,7 +740,8 @@ export function registerTools(server: McpServer) {
     },
     async ({ programId, ...range }, ctx: ToolContext) =>
       run(async () => {
-        await actorFromContext(ctx);
+        const allowed = await readScope(await actorFromContext(ctx), programId);
+        if (!allowed.includes(programId)) throw new ServiceError("unauthorized");
         const { oldest, newest } = parseRange(range);
         return {
           range: describeRange(oldest, newest),

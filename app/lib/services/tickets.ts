@@ -182,12 +182,11 @@ export async function resolveTicket(actor: Actor, ticketId: string) {
   });
 
   if (!ticket) throw new ServiceError("No ticket");
+  await requireHelper(actor, ticket.programId);
   if (!ticket.program.allowResolver)
     throw new ServiceError(
       "Program does not allow resolving through Unified Help",
     );
-
-  await requireHelper(actor, ticket.programId);
   const slackId = requireSlackId(actor);
 
   if (
@@ -282,12 +281,11 @@ export async function reopenTicket(actor: Actor, ticketId: string) {
   });
 
   if (!ticket) throw new ServiceError("No ticket");
+  await requireHelper(actor, ticket.programId);
   if (!ticket.program.allowResolver)
     throw new ServiceError(
       "Program does not allow resolving through Unified Help",
     );
-
-  await requireHelper(actor, ticket.programId);
   const slackId = requireSlackId(actor);
 
   if (

@@ -4,7 +4,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "../prisma";
 import { type Actor, ServiceError, isHelperOf, isOrgOf } from "./actor";
-import { scopeProgramId } from "./stats";
+import { programScope, scopeProgramId } from "./stats";
 
 const STATUS_NAMES = ["open", "assigned", "resolved"] as const;
 export type StatusName = (typeof STATUS_NAMES)[number];
@@ -83,6 +83,10 @@ function toTicketSummary(t: TicketSummaryRow, previewLength = 280) {
   };
 }
 
+function programIdList(filter: string | { in: string[] } | undefined) {
+  return typeof filter === "string" ? [filter] : filter?.in;
+}
+
 // IDs of unresolved tickets whose latest human message isn't from one of the
 // program's helpers: the same "needs reply" rule as the ticket list.
 async function needsReplyTicketIds(opts: {
@@ -90,8 +94,9 @@ async function needsReplyTicketIds(opts: {
   oldest?: Date;
   newest?: Date;
 }) {
+  if (opts.programIds?.length === 0) return [];
   const filters: Prisma.Sql[] = [Prisma.sql`t.status <> 2`];
-  if (opts.programIds && opts.programIds.length > 0)
+  if (opts.programIds)
     filters.push(Prisma.sql`t."programId" IN (${Prisma.join(opts.programIds)})`);
   if (opts.oldest) filters.push(Prisma.sql`t."dateCreated" >= ${opts.oldest}`);
   if (opts.newest) filters.push(Prisma.sql`t."dateCreated" <= ${opts.newest}`);
@@ -121,19 +126,27 @@ export async function helperProgramIds(actor: Actor) {
   return programs.map((p) => p.id);
 }
 
+// Programs MCP reads may cover: every program for admins, otherwise the ones
+// the user helps with.
+export async function readableProgramIds(actor: Actor) {
+  if (!actor.isAdmin) return helperProgramIds(actor);
+  const programs = await prisma.program.findMany({ select: { id: true } });
+  return programs.map((p) => p.id);
+}
+
 // ---- Programs and people ----
 
 export async function listPrograms(actor: Actor) {
-  const [programs, helperOf] = await Promise.all([
-    prisma.program.findMany({
-      include: {
-        _count: { select: { tickets: true, assignedUsers: true } },
-        usersOrganizing: { select: { id: true } },
-      },
-      orderBy: { name: "asc" },
-    }),
-    helperProgramIds(actor),
-  ]);
+  const helperOf = await helperProgramIds(actor);
+  const readable = await readableProgramIds(actor);
+  const programs = await prisma.program.findMany({
+    where: { id: { in: readable } },
+    include: {
+      _count: { select: { tickets: true, assignedUsers: true } },
+      usersOrganizing: { select: { id: true } },
+    },
+    orderBy: { name: "asc" },
+  });
   const openCounts = await prisma.ticket.groupBy({
     by: ["programId"],
     where: { status: { not: 2 } },
@@ -157,6 +170,8 @@ export async function listPrograms(actor: Actor) {
 }
 
 export async function getProgramDetail(actor: Actor, programId: string) {
+  if (!(await readableProgramIds(actor)).includes(programId))
+    throw new ServiceError("unauthorized");
   const p = await prisma.program.findUnique({
     where: { id: programId },
     include: {
@@ -196,7 +211,11 @@ export async function getProgramDetail(actor: Actor, programId: string) {
   };
 }
 
-export async function searchUsers(query: string, programId?: string) {
+export async function searchUsers(
+  query: string,
+  allowed: string[],
+  programId?: string,
+) {
   const q = query.trim();
   if (!q) return [];
   return await prisma.slackUser.findMany({
@@ -206,12 +225,15 @@ export async function searchUsers(query: string, programId?: string) {
         { id: q },
         { username: { contains: q, mode: "insensitive" } },
       ],
-      ...(programId ? { programs: { some: { id: programId } } } : {}),
+      programs: { some: { id: programId ?? { in: allowed } } },
     },
     select: {
       id: true,
       username: true,
-      programs: { select: { id: true, name: true } },
+      programs: {
+        where: { id: { in: allowed } },
+        select: { id: true, name: true },
+      },
     },
     orderBy: { username: "asc" },
     take: 25,
@@ -222,6 +244,7 @@ export async function searchUsers(query: string, programId?: string) {
 
 export type ListTicketsInput = {
   programId?: string;
+  allowedProgramIds: string[];
   view?: "all" | "mine" | "unassigned" | "needs_reply";
   statuses?: StatusName[];
   assigneeId?: string;
@@ -237,8 +260,8 @@ export type ListTicketsInput = {
 
 export async function listTickets(actor: Actor, input: ListTicketsInput) {
   const filters: Prisma.TicketWhereInput[] = [];
-  const programId = scopeProgramId(input.programId);
-  if (programId) filters.push({ programId });
+  const programId = programScope(input.programId, input.allowedProgramIds);
+  filters.push({ programId });
   if (input.statuses?.length)
     filters.push({ status: { in: input.statuses.map(statusNumber) } });
   if (input.assigneeId)
@@ -263,7 +286,7 @@ export async function listTickets(actor: Actor, input: ListTicketsInput) {
     filters.push({ status: { in: [0, 1] }, assignees: { none: {} } });
   } else if (input.view === "needs_reply") {
     const ids = await needsReplyTicketIds({
-      programIds: programId ? [programId] : undefined,
+      programIds: programIdList(programId),
       oldest: input.createdAfter,
       newest: input.createdBefore,
     });
@@ -329,6 +352,8 @@ export async function getTicketDetail(
   });
   if (!t) throw new ServiceError("Ticket not found");
 
+  if (!(await readableProgramIds(actor)).includes(t.programId))
+    throw new ServiceError("unauthorized");
   const helper = await isHelperOf(actor, t.programId);
   const notes =
     includeInternalNotes && helper
@@ -390,7 +415,6 @@ export async function getTicketDetail(
       createdAt: n.dateCreated.toISOString(),
       message: n.message,
     })),
-    internalNotesHidden: includeInternalNotes && !helper ? true : undefined,
     youAreHelper: helper,
     url: ticketUrl(t),
     slackUrl: slackPermalink(t.program.channelId, t.messageId),
@@ -403,10 +427,11 @@ export async function searchTickets(opts: {
   statuses?: StatusName[];
   includeReplies: boolean;
   limit: number;
+  allowedProgramIds: string[];
 }) {
   const q = opts.query.trim();
   if (!q) return [];
-  const programId = scopeProgramId(opts.programId);
+  const programId = programScope(opts.programId, opts.allowedProgramIds);
   const rows = await prisma.ticket.findMany({
     where: {
       programId,
@@ -455,10 +480,11 @@ export async function findSimilarResolvedTickets(opts: {
   programId?: string;
   excludeTicketId?: string;
   limit: number;
+  allowedProgramIds: string[];
 }) {
   const words = keywords(opts.text, 10);
   if (words.length === 0) return { keywords: [], tickets: [] };
-  const programId = scopeProgramId(opts.programId);
+  const programId = programScope(opts.programId, opts.allowedProgramIds);
   const candidates = await prisma.ticket.findMany({
     where: {
       programId,
@@ -533,8 +559,9 @@ const AGE_BUCKETS: [string, number][] = [
 export async function getBacklogOverview(opts: {
   programId?: string;
   oldestLimit: number;
+  allowedProgramIds: string[];
 }) {
-  const programId = scopeProgramId(opts.programId);
+  const programId = programScope(opts.programId, opts.allowedProgramIds);
   const where: Prisma.TicketWhereInput = {
     programId,
     status: { not: 2 },
@@ -551,7 +578,7 @@ export async function getBacklogOverview(opts: {
         _count: { select: { assignees: true } },
       },
     }),
-    needsReplyTicketIds({ programIds: programId ? [programId] : undefined }),
+    needsReplyTicketIds({ programIds: programIdList(programId) }),
   ]);
 
   const ageBuckets = Object.fromEntries(AGE_BUCKETS.map(([k]) => [k, 0]));
@@ -600,8 +627,9 @@ export async function getBacklogOverview(opts: {
     unanswered: unresolved.filter((t) => !t.firstResponseUserId).length,
     needsReply: needsReplyIds.length,
     unresolvedByAge: ageBuckets,
-    byProgram: programId
-      ? undefined
+    byProgram:
+      typeof programId === "string"
+        ? undefined
       : [...byProgram.entries()]
           .map(([id, row]) => ({
             programId: id,
@@ -620,8 +648,9 @@ export async function getSlaReport(opts: {
   oldest: Date;
   newest: Date;
   limit: number;
+  allowedProgramIds: string[];
 }) {
-  const programId = scopeProgramId(opts.programId);
+  const programId = programScope(opts.programId, opts.allowedProgramIds);
   const cutoff = new Date(Date.now() - opts.thresholdSeconds * 1000);
   const rangeWhere: Prisma.TicketWhereInput = {
     programId,
@@ -694,11 +723,11 @@ export async function exportTickets(
     limit: number;
   },
 ) {
-  const helping = await helperProgramIds(actor);
+  const readable = await readableProgramIds(actor);
   const requested = scopeProgramId(opts.programId);
-  if (requested && !helping.includes(requested))
+  if (requested && !readable.includes(requested))
     throw new ServiceError("unauthorized");
-  const programIds = requested ? [requested] : helping;
+  const programIds = requested ? [requested] : readable;
   const rows = await prisma.ticket.findMany({
     where: {
       programId: { in: programIds },

@@ -10,6 +10,19 @@ export function scopeProgramId(programId: string | undefined | null) {
   return !programId || programId === "all" ? undefined : programId;
 }
 
+// Program filter for a query. `allowed` is the set of programs an MCP caller
+// helps with; without it (the web dashboard) the filter is just the requested
+// program. A requested program outside `allowed` matches nothing.
+export function programScope(
+  programId: string | undefined | null,
+  allowed?: string[],
+) {
+  const id = scopeProgramId(programId);
+  if (!allowed) return id;
+  if (id) return allowed.includes(id) ? id : { in: [] as string[] };
+  return { in: allowed };
+}
+
 export function average(values: number[]): number | null {
   if (values.length === 0) return null;
   return values.reduce((a, b) => a + b, 0) / values.length;
@@ -128,10 +141,11 @@ export async function getHangTime(
   programId: string,
   oldest: Date,
   newest: Date,
+  allowed?: string[],
 ) {
   const tickets = await prisma.ticket.findMany({
     where: {
-      programId: scopeProgramId(programId),
+      programId: programScope(programId, allowed),
       responseTime: { not: 0 },
       dateCreated: dateRange(oldest, newest),
     },
@@ -145,10 +159,11 @@ export async function getResolveTime(
   programId: string,
   oldest: Date,
   newest: Date,
+  allowed?: string[],
 ) {
   const tickets = await prisma.ticket.findMany({
     where: {
-      programId: scopeProgramId(programId),
+      programId: programScope(programId, allowed),
       resolveTime: { not: 0 },
       responseTime: { not: 0 },
       assignees: { some: {} },
@@ -160,13 +175,21 @@ export async function getResolveTime(
   return { median: median(times), average: average(times) };
 }
 
-export async function getProgramTicketDistribution(oldest: Date, newest: Date) {
+export async function getProgramTicketDistribution(
+  oldest: Date,
+  newest: Date,
+  allowed?: string[],
+) {
   const counts = await prisma.ticket.groupBy({
     by: ["programId", "status"],
-    where: { dateCreated: dateRange(oldest, newest) },
+    where: {
+      dateCreated: dateRange(oldest, newest),
+      programId: programScope(undefined, allowed),
+    },
     _count: { _all: true },
   });
   const programs = await prisma.program.findMany({
+    where: allowed ? { id: { in: allowed } } : undefined,
     select: { id: true, name: true, logo: true },
   });
   const byId = new Map(programs.map((p) => [p.id, p]));
@@ -211,8 +234,9 @@ export async function getResolvedTicketsCount(
   programId: string,
   oldest: Date,
   newest: Date,
+  allowed?: string[],
 ) {
-  const scope = scopeProgramId(programId);
+  const scope = programScope(programId, allowed);
   const range = dateRange(oldest, newest);
   const users = await prisma.slackUser.findMany({
     where: { programs: { some: { id: scope } } },
@@ -254,6 +278,17 @@ export async function getResolvedTicketsCount(
   }));
 }
 
+// Totals limited to the given programs, for MCP callers.
+export async function getScopedTotals(allowed: string[]) {
+  const programs = { in: allowed };
+  const [tickets, replies, helpers] = await Promise.all([
+    prisma.ticket.count({ where: { programId: programs } }),
+    prisma.reply.count({ where: { ticket: { programId: programs } } }),
+    prisma.slackUser.count({ where: { programs: { some: { id: programs } } } }),
+  ]);
+  return { programs: allowed.length, tickets, replies, helpers };
+}
+
 export async function getAllStats() {
   const [tickets, replies, slackUsers, helpers, registered, programs] =
     await Promise.all([
@@ -271,10 +306,11 @@ export async function getProgramReplyActivity(
   programId: string,
   oldest: Date,
   newest: Date,
+  allowed?: string[],
 ): Promise<AnswerActivity> {
   const replies = await prisma.reply.findMany({
     where: {
-      ticket: { programId: scopeProgramId(programId) },
+      ticket: { programId: programScope(programId, allowed) },
       dateCreated: dateRange(oldest, newest),
     },
     select: { dateCreated: true, ticketId: true },
@@ -287,21 +323,26 @@ export async function getProgramReplyActivity(
 export async function getAllAssignedAndResolvedTicketsCount(
   userId: string,
   programId?: string,
+  allowed?: string[],
 ) {
   return await prisma.ticket.count({
     where: {
-      programId: programId,
+      programId: programScope(programId, allowed),
       status: 2,
       assignees: { some: { id: userId } },
     },
   });
 }
 
-export async function getUserRepliesCount(userId: string, programId?: string) {
+export async function getUserRepliesCount(
+  userId: string,
+  programId?: string,
+  allowed?: string[],
+) {
   return await prisma.reply.count({
     where: {
       slackUserId: userId,
-      ticket: { programId: programId },
+      ticket: { programId: programScope(programId, allowed) },
     },
   });
 }
@@ -311,13 +352,14 @@ export async function getUserFirstResponseTime(
   oldest: Date,
   newest: Date,
   programId?: string,
+  allowed?: string[],
 ) {
   // Counts any ticket claimed FIRST by the user. Replying after someone else
   // already claimed the ticket isn't counted.
   const tickets = await prisma.ticket.findMany({
     where: {
       firstResponseUserId: userId,
-      programId: programId,
+      programId: programScope(programId, allowed),
       responseTime: { not: 0 },
       dateCreated: dateRange(oldest, newest),
     },
@@ -332,10 +374,11 @@ export async function getUserResolveTime(
   oldest: Date,
   newest: Date,
   programId?: string,
+  allowed?: string[],
 ) {
   const tickets = await prisma.ticket.findMany({
     where: {
-      programId: programId,
+      programId: programScope(programId, allowed),
       resolverId: userId,
       resolveTime: { not: 0 },
       assignees: { some: { id: userId } },
@@ -350,11 +393,13 @@ export async function getUserResolveTime(
 export async function getUserAnswerActivity(
   userId: string,
   programId?: string,
+  allowed?: string[],
 ): Promise<AnswerActivity> {
+  const scope = programScope(programId, allowed);
   const replies = await prisma.reply.findMany({
     where: {
       slackUserId: userId,
-      ticket: programId ? { programId } : undefined,
+      ticket: scope === undefined ? undefined : { programId: scope },
     },
     select: { dateCreated: true, ticketId: true },
   });
@@ -368,8 +413,9 @@ export async function getStatusCounts(
   oldest: Date,
   newest: Date,
   slackId?: string | null,
+  allowed?: string[],
 ) {
-  const scope = scopeProgramId(programId);
+  const scope = programScope(programId, allowed);
   const where = { programId: scope, dateCreated: dateRange(oldest, newest) };
   const [byStatus, assignedToMe, unanswered] = await Promise.all([
     prisma.ticket.groupBy({
@@ -446,12 +492,20 @@ function nextBucket(d: Date, interval: TimeseriesInterval) {
 // in seconds. With splitByProgram, each program gets its own series.
 export async function getTicketTimeseries(opts: {
   programIds?: string[];
+  allowed?: string[];
   oldest: Date;
   newest: Date;
   interval: TimeseriesInterval;
   splitByProgram: boolean;
 }) {
-  const { programIds, oldest, newest, interval, splitByProgram } = opts;
+  const { oldest, newest, interval, splitByProgram, allowed } = opts;
+  let programIds = opts.programIds;
+  if (allowed) {
+    programIds = programIds?.length
+      ? programIds.filter((id) => allowed.includes(id))
+      : allowed;
+    if (programIds.length === 0) return [];
+  }
   const programFilter =
     programIds && programIds.length > 0
       ? Prisma.sql`AND t."programId" IN (${Prisma.join(programIds)})`

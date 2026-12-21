@@ -1,6 +1,7 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { auth } from "@/app/lib/auth";
 import { registerPrompts } from "@/app/lib/mcp/prompts";
+import { limitToolCalls } from "@/app/lib/mcp/rate-limit";
 import { registerTools } from "@/app/lib/mcp/tools";
 
 // Unified Help's MCP server. Clients connect to <BETTER_AUTH_URL>/mcp and
@@ -17,13 +18,19 @@ const handler = createMcpHandler(
   },
 );
 
+// withMcpAuth hands the same Request to the verifier and the handler, so the
+// verifier can record which user a request belongs to for the rate limiter.
+const userByRequest = new WeakMap<Request, string>();
+
 const authHandler = withMcpAuth(
-  handler,
+  async (req) =>
+    (await limitToolCalls(req, userByRequest.get(req))) ?? handler(req),
   async (req) => {
     const session = await auth.api
       .getMcpSession({ headers: req.headers })
       .catch(() => null);
     if (!session || !session.userId) return undefined;
+    userByRequest.set(req, session.userId);
     return {
       token: session.accessToken,
       clientId: session.clientId,
