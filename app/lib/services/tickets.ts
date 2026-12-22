@@ -1,4 +1,3 @@
-'use server'
 // Ticket-handling logic shared by the web server actions and the MCP server.
 // Every function takes the acting user explicitly instead of reading cookies.
 import { auth } from "../auth";

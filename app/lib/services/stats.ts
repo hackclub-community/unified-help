@@ -1,4 +1,3 @@
-'use server'
 // Statistics shared by the web dashboard (via app/lib/data.ts) and the MCP
 // server. These functions do no auth checks: callers must do them.
 import { Prisma } from "@/generated/prisma/client";

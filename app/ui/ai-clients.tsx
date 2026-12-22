@@ -1,5 +1,5 @@
 "use client";
-import { Button, Card, Chip, Tabs } from "@heroui/react";
+import { Alert, AlertIndicator, Button, Card, Chip, Tabs } from "@heroui/react";
 import {
   BotIcon,
   CheckIcon,
@@ -66,11 +66,17 @@ function SetupGuide({ mcpUrl }: { mcpUrl: string }) {
     <Card>
       <Card.Header className="flex flex-row items-center gap-2">
         <PlugIcon width={20} />
-        <Card.Title className="text-lg font-bold">
-          Connect an AI client
-        </Card.Title>
+        <Card.Title className="text-lg font-bold">Unified Help MCP</Card.Title>
       </Card.Header>
       <Card.Content className="flex flex-col gap-3">
+        <Alert status="warning">
+          <AlertIndicator />
+          <Alert.Content>
+            <Alert.Title>Warning:</Alert.Title>
+            Unified Help MCP is in experimental stage. We cannot guarantee that
+            this will work, and you are responsible for what you do with MCP.
+          </Alert.Content>
+        </Alert>
         <p>
           Unified Help has an MCP server, so AI clients can read tickets and
           stats and handle tickets for you. Add this URL as a remote MCP server
@@ -136,15 +142,15 @@ function SetupGuide({ mcpUrl }: { mcpUrl: string }) {
         </Tabs>
         <div className="flex flex-col gap-1 text-muted">
           <p>
-            Every client acts as you, with your normal Unified Help
-            permissions. You&apos;ll always see an approval screen naming the
-            client and where access is sent; only approve clients you&apos;re
-            connecting yourself.
+            Every client acts as you, with your normal Unified Help permissions.
+            You&apos;ll always see an approval screen naming the client and
+            where access is sent; only approve clients you&apos;re connecting
+            yourself.
           </p>
           <p>
-            AI clients can only reply in Slack in programs whose organizers
-            have turned on &quot;Allow replies from AI clients&quot; in the
-            program settings.
+            AI clients can only reply in Slack in programs whose organizers have
+            turned on &quot;Allow replies from AI clients&quot; in the program
+            settings.
           </p>
         </div>
       </Card.Content>

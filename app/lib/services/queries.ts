@@ -1,4 +1,3 @@
-'use server'
 // Read queries for the MCP server. Like the web app, any signed-in user can
 // read tickets and stats; internal notes need helper access to the program.
 import { Prisma } from "@/generated/prisma/client";
