@@ -150,6 +150,10 @@ export default function ProgramSettings({
   const [tagName, setTagName] = useState("");
   const [allowReply, setAllowReply] = useState(program.allowReply);
   const [allowResolver, setAllowResolver] = useState(program.allowResolver);
+  const [allowMcpReplies, setAllowMcpReplies] = useState(
+    program.allowMcpReplies,
+  );
+  const [mcpDisclosure, setMcpDisclosure] = useState(program.mcpDisclosure);
   const [imageLink, setImageLink] = useState(program.logo);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [createMessage, setCreateMessage] = useState(program.createMessage);
@@ -298,7 +302,9 @@ export default function ProgramSettings({
       resolveMessage,
       supportBotName,
       claimed,
-      nPlus
+      nPlus,
+      allowMcpReplies,
+      mcpDisclosure,
     );
     setImageFile(null);
     setImageLink(savedLogo);
@@ -577,6 +583,38 @@ export default function ProgramSettings({
               "You must invite the @Unified Help Helper to your channel, and it must be added as a helper in your support bot&apos;s dashboard. Note that resolves in your support bot&apos;s dashboard will be attributed to Unified Help, not the helper. If you enable this, we highly recommend to link a helper channel ID, not a helper user group for security purposes."}
           </Description>
         </Switch>
+        {allowReply && (
+          <>
+            <Switch isSelected={allowMcpReplies} onChange={setAllowMcpReplies}>
+              <Switch.Content>
+                <Switch.Control>
+                  <Switch.Thumb />
+                </Switch.Control>
+                Allow replies from AI clients (MCP)
+              </Switch.Content>
+              <Description>
+                Helpers who connect an AI client to Unified Help&apos;s MCP
+                server can post replies through it. Replies are posted as the
+                helper, just like replying in Unified Help.
+              </Description>
+            </Switch>
+            {allowMcpReplies && (
+              <TextField type="text">
+                <Label htmlFor="mcpDisclosure">AI reply disclosure</Label>
+                <Description>
+                  Optional text added to the end of every reply sent through an
+                  AI client, such as &quot;_Sent with AI assistance_&quot;.
+                  Leave empty to add nothing. Supports Slack formatting.
+                </Description>
+                <TextArea
+                  id="mcpDisclosure"
+                  value={mcpDisclosure}
+                  onChange={(e) => setMcpDisclosure(e.target.value)}
+                />
+              </TextField>
+            )}
+          </>
+        )}
         <Button onClick={handleUpdateInfo}>
           <SaveIcon /> Save changes
         </Button>

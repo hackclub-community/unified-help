@@ -22,6 +22,7 @@
     "@heroui/react": "^3.2.1",
     "@heroui/styles": "^3.2.1",
     "@internationalized/date": "^3.12.2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@slack/web-api": "^7.18.0",
@@ -29,6 +30,7 @@
     "dotenv": "^17.4.2",
     "lucide-react": "^1.21.0",
     "lunr": "^2.3.9",
+    "mcp-handler": "^2.6.0",
     "motion": "^14.0.0",
     "next": "16.5.0",
     "next-nprogress-bar": "^2.4.7",
@@ -39,7 +41,8 @@
     "react-icons": "^5.7.0",
     "recharts": "^3.9.2",
     "swr": "^2.4.2",
-    "use-debounce": "^10.1.1"
+    "use-debounce": "^10.1.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

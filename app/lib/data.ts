@@ -1,9 +1,10 @@
 "use server";
 import { prisma } from "./prisma";
-import { getSession } from "./session";
+import { getSession, requireWebActor } from "./session";
 import { AnswerActivity } from "./types";
-import { BsTicketDetailed } from "react-icons/bs";
 import { buildScraperUrl } from "./scraper";
+import * as stats from "./services/stats";
+import * as ticketService from "./services/tickets";
 
 export async function getUserAuthStatus() {
   const session = await getSession();
@@ -117,49 +118,19 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
     },
   });
 }
+// The stats below live in services/stats.ts so the MCP server can share them;
+// these wrappers add the web session check.
 export async function getAllAssignedAndResolvedTicketsCount(
   userId: string,
   programId?: string,
 ) {
   await throwIfNoAuth();
-  return await prisma.ticket.count({
-    where: {
-      programId: programId,
-      status: 2,
-      assignees: {
-        some: {
-          id: userId,
-        },
-      },
-    },
-  });
+  return await stats.getAllAssignedAndResolvedTicketsCount(userId, programId);
 }
 export async function getUserRepliesCount(userId: string, programId?: string) {
   await throwIfNoAuth();
-  return await prisma.reply.count({
-    where: {
-      slackUserId: userId,
-      ticket: {
-        programId: programId,
-      },
-    },
-  });
+  return await stats.getUserRepliesCount(userId, programId);
 }
-function average(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((a, b) => a + b, 0) / values.length;
-}
-
-function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1] + sorted[mid]) / 2;
-  }
-  return sorted[mid];
-}
-
 export async function getUserFirstResponseTime(
   userId: string,
   oldest: Date,
@@ -167,30 +138,7 @@ export async function getUserFirstResponseTime(
   programId?: string,
 ) {
   await throwIfNoAuth();
-  // just to clarify:
-  // i count any ticket that has been claimed FIRST by the assigned user.
-  // what is NOT counted: if you reply to a post after someone already claimed it
-  const tickets = await prisma.ticket.findMany({
-    where: {
-      firstResponseUserId: userId,
-      programId: programId,
-      responseTime: {
-        not: 0,
-      },
-      dateCreated: {
-        gte: oldest,
-        lte: newest,
-      },
-    },
-    select: {
-      responseTime: true,
-    },
-  });
-  const times = tickets.map((t) => t.responseTime);
-  return {
-    avg: average(times),
-    median: median(times),
-  };
+  return await stats.getUserFirstResponseTime(userId, oldest, newest, programId);
 }
 export async function getUserResolveTime(
   userId: string,
@@ -199,206 +147,26 @@ export async function getUserResolveTime(
   programId?: string,
 ) {
   await throwIfNoAuth();
-  const tickets = await prisma.ticket.findMany({
-    where: {
-      programId: programId,
-      resolverId: userId,
-      resolveTime: {
-        not: 0,
-      },
-      assignees: {
-        some: {
-          id: userId,
-        },
-      },
-      dateCreated: {
-        gte: oldest,
-        lte: newest,
-      },
-    },
-    select: {
-      resolveTime: true,
-    },
-  });
-  const times = tickets.map((t) => t.resolveTime);
-  return {
-    avg: average(times),
-    median: median(times),
-  };
+  return await stats.getUserResolveTime(userId, oldest, newest, programId);
 }
-
-// REVIEWER NOTE: The activity-bucketing code below was made with Claude Code.
-// I didn't spend much tracked time on this.
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const DAY_MS = 86400000;
-
-function bucketReplyActivity(
-  replies: { dateCreated: Date; ticketId: string }[],
-  spanStart?: Date,
-  spanEnd?: Date,
-): AnswerActivity {
-  const emptyWeekday = () => WEEKDAYS.map((day) => ({ day, average: 0 }));
-  const emptyHour = () =>
-    Array.from({ length: 24 }, (_, hour) => ({
-      hour: `${hour}:00`,
-      average: 0,
-    }));
-
-  if (replies.length === 0) {
-    return { byDate: [], byWeekday: emptyWeekday(), byHour: emptyHour() };
-  }
-
-  const perDay = new Map<string, Set<string>>(); // dateKey -> distinct ticketIds
-  const perHour = new Map<string, Set<string>>(); // dateKey|hour -> distinct ticketIds
-  const repliesByDay = new Map<string, number>();
-
-  let minTime = Infinity;
-  let maxTime = -Infinity;
-
-  for (const reply of replies) {
-    const d = reply.dateCreated;
-    const time = d.getTime();
-    if (time < minTime) minTime = time;
-    if (time > maxTime) maxTime = time;
-
-    const dateKey = `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
-    const hourKey = `${dateKey}|${d.getUTCHours()}`;
-
-    repliesByDay.set(dateKey, (repliesByDay.get(dateKey) ?? 0) + 1);
-
-    if (!perDay.has(dateKey)) perDay.set(dateKey, new Set());
-    perDay.get(dateKey)!.add(reply.ticketId);
-    if (!perHour.has(hourKey)) perHour.set(hourKey, new Set());
-    perHour.get(hourKey)!.add(reply.ticketId);
-  }
-
-  const utcDayStart = (d: Date) =>
-    Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  const startDay = utcDayStart(spanStart ?? new Date(minTime));
-  const endDay = utcDayStart(spanEnd ?? new Date(maxTime));
-  const totalDays = Math.max(1, Math.round((endDay - startDay) / DAY_MS) + 1);
-
-  const weekdayOccurrences = new Array(7).fill(0);
-  for (let t = startDay; t <= endDay; t += DAY_MS) {
-    weekdayOccurrences[new Date(t).getUTCDay()]++;
-  }
-
-  const weekdayTotals = new Array(7).fill(0);
-  for (const [dateKey, ticketIds] of perDay) {
-    const [y, m, day] = dateKey.split("-").map(Number);
-    weekdayTotals[new Date(Date.UTC(y, m, day)).getUTCDay()] += ticketIds.size;
-  }
-
-  const hourTotals = new Array(24).fill(0);
-  for (const [hourKey, ticketIds] of perHour) {
-    hourTotals[Number(hourKey.split("|")[1])] += ticketIds.size;
-  }
-
-  const round = (n: number) => Math.round(n * 100) / 100;
-  const byDate = [];
-  for (let t = startDay; t <= endDay; t += DAY_MS) {
-    const date = new Date(t);
-    const dateKey = `${date.getUTCFullYear()}-${date.getUTCMonth()}-${date.getUTCDate()}`;
-    byDate.push({
-      date: date.toISOString().slice(0, 10),
-      replies: repliesByDay.get(dateKey) ?? 0,
-    });
-  }
-
-  return {
-    byDate,
-    byWeekday: WEEKDAYS.map((day, i) => ({
-      day,
-      average: weekdayOccurrences[i]
-        ? round(weekdayTotals[i] / weekdayOccurrences[i])
-        : 0,
-    })),
-    byHour: hourTotals.map((total, hour) => ({
-      hour: `${hour}:00`,
-      average: round(total / totalDays),
-    })),
-  };
-}
-
-// REVIEWER NOTE: This function below used for the answer activity charts was made with Claude Code.
 export async function getUserAnswerActivity(
   userId: string,
   programId?: string,
 ): Promise<AnswerActivity> {
   await throwIfNoAuth();
-  const replies = await prisma.reply.findMany({
-    where: {
-      slackUserId: userId,
-      ticket: programId ? { programId } : undefined,
-    },
-    select: { dateCreated: true, ticketId: true },
-  });
-  return bucketReplyActivity(replies);
+  return await stats.getUserAnswerActivity(userId, programId);
 }
-
-// REVIEWER NOTE: This function below used for the answer activity charts was made with Claude Code.
 export async function getProgramReplyActivity(
   programId: string,
   oldest: Date,
   newest: Date,
 ): Promise<AnswerActivity> {
   await throwIfNoAuth();
-  const replies = await prisma.reply.findMany({
-    where: {
-      ticket: { programId: scopeProgramId(programId) },
-      dateCreated: { gte: oldest, lte: newest },
-    },
-    select: { dateCreated: true, ticketId: true },
-  });
-  return bucketReplyActivity(replies, oldest, newest);
+  return await stats.getProgramReplyActivity(programId, oldest, newest);
 }
 export async function getProgramTicketDistribution(oldest: Date, newest: Date) {
   await throwIfNoAuth();
-  const counts = await prisma.ticket.groupBy({
-    by: ["programId", "status"],
-    where: {
-      dateCreated: { gte: oldest, lte: newest },
-    },
-    _count: { _all: true },
-  });
-  const programs = await prisma.program.findMany({
-    select: { id: true, name: true, logo: true },
-  });
-  const byId = new Map(programs.map((p) => [p.id, p]));
-  const rows = new Map<
-    string,
-    {
-      programId: string;
-      name: string;
-      logo: string | null;
-      tickets: number;
-      open: number;
-      assigned: number;
-      resolved: number;
-    }
-  >();
-  for (const c of counts) {
-    let row = rows.get(c.programId);
-    if (!row) {
-      const program = byId.get(c.programId);
-      row = {
-        programId: c.programId,
-        name: program?.name ?? "Unknown program",
-        logo: program?.logo ?? null,
-        tickets: 0,
-        open: 0,
-        assigned: 0,
-        resolved: 0,
-      };
-      rows.set(c.programId, row);
-    }
-    const n = c._count._all;
-    row.tickets += n;
-    if (c.status === 0) row.open += n;
-    else if (c.status === 1) row.assigned += n;
-    else if (c.status === 2) row.resolved += n;
-  }
-  return Array.from(rows.values()).sort((a, b) => b.tickets - a.tickets);
+  return await stats.getProgramTicketDistribution(oldest, newest);
 }
 export async function getUser(id: string) {
   await throwIfNoAuth();
@@ -598,81 +366,7 @@ export async function getResolvedTicketsCount(
   newest: Date,
 ) {
   await throwIfNoAuth();
-  const scope = scopeProgramId(programId);
-  const users = await prisma.slackUser.findMany({
-    // this was made with help from claude
-    where: {
-      programs: {
-        some: {
-          id: scope,
-        },
-      },
-    },
-    select: {
-      id: true,
-      username: true,
-      isBot: true,
-      programs: true,
-      _count: {
-        select: {
-          programs: {
-            where: {
-              id: scope,
-            },
-          },
-          createdTickets: {
-            where: {
-              programId: scope,
-              dateCreated: {
-                gte: oldest,
-                lte: newest,
-              },
-            },
-          },
-          users: true,
-        },
-      },
-      assignedTickets: {
-        where: {
-          programId: scope,
-          dateCreated: {
-            gte: oldest,
-            lte: newest,
-          },
-        },
-        select: { id: true },
-      },
-      resolvedTickets: {
-        where: {
-          programId: scope,
-          dateCreated: {
-            gte: oldest,
-            lte: newest,
-          },
-        },
-        select: {
-          id: true,
-          assignees: {
-            select: { id: true },
-          },
-        },
-      },
-    },
-  });
-
-  return users.map((u) => ({
-    id: u.id,
-    username: u.username,
-    isBot: u.isBot,
-    programs: u.programs,
-    _count: {
-      ...u._count,
-      assignedTickets: u.assignedTickets.length,
-      resolvedTickets: u.resolvedTickets.filter((t) =>
-        t.assignees.some((a) => a.id === u.id),
-      ).length,
-    },
-  }));
+  return await stats.getResolvedTicketsCount(programId, oldest, newest);
 }
 export async function getHangTime(
   programId: string,
@@ -680,26 +374,7 @@ export async function getHangTime(
   newest: Date,
 ) {
   await throwIfNoAuth();
-  const tickets = await prisma.ticket.findMany({
-    where: {
-      programId: scopeProgramId(programId),
-      responseTime: {
-        not: 0,
-      },
-      dateCreated: {
-        gte: oldest,
-        lte: newest,
-      },
-    },
-    select: {
-      responseTime: true,
-    },
-  });
-  const times = tickets.map((t) => t.responseTime);
-  return {
-    median: median(times),
-    average: average(times),
-  };
+  return await stats.getHangTime(programId, oldest, newest);
 }
 export async function getResolveTime(
   programId: string,
@@ -710,32 +385,7 @@ export async function getResolveTime(
   if (!session || !session.user || !session.user.id) {
     return false;
   }
-  const tickets = await prisma.ticket.findMany({
-    where: {
-      programId: scopeProgramId(programId),
-      resolveTime: {
-        not: 0,
-      },
-      responseTime: {
-        not: 0,
-      },
-      assignees: {
-        some: {},
-      },
-      dateCreated: {
-        gte: oldest,
-        lte: newest,
-      },
-    },
-    select: {
-      resolveTime: true,
-    },
-  });
-  const times = tickets.map((t) => t.resolveTime);
-  return {
-    median: median(times),
-    average: average(times),
-  };
+  return await stats.getResolveTime(programId, oldest, newest);
 }
 export async function isOrg(programId: string) {
   const session = await getSession();
@@ -756,26 +406,7 @@ export async function isOrg(programId: string) {
 }
 
 export async function getAllStats() {
-  const tickets = await prisma.ticket.count();
-  const replies = await prisma.reply.count();
-  const slackUsers = await prisma.slackUser.count();
-  const helpers = await prisma.slackUser.count({
-    where: {
-      programs: {
-        some: {},
-      },
-    },
-  });
-  const registered = await prisma.user.count();
-  const programs = await prisma.program.count();
-  return {
-    programs: programs,
-    tickets: tickets,
-    replies: replies,
-    helpers: helpers,
-    registered: registered,
-    slackUsers: slackUsers,
-  };
+  return await stats.getAllStats();
 }
 export async function getTicketsWithRepliesFromUser(userId: string) {
   await throwIfNoAuth();
@@ -847,24 +478,11 @@ export async function isHelper(programId: string) {
   return c > 0;
 }
 export async function getINotes(ticketId: string, programId: string) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-  
-  return await prisma.iNote.findMany({
-    where: {
-      ticketId: ticketId
-    },
-    include: {
-      actor: true
-    }
-  })
+  return await ticketService.getINotes(
+    await requireWebActor(),
+    ticketId,
+    programId,
+  );
 }
 export async function isAdmin() {
   const session = await getSession();

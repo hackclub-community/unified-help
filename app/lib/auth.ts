@@ -3,8 +3,9 @@
 // The HCA integration is not the point of this project, so I don't think this is complete slop.
 
 import { betterAuth, type User } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { genericOAuth } from "better-auth/plugins";
+import { genericOAuth, mcp } from "better-auth/plugins";
 import { prisma } from "./prisma";
 import { createUser } from "./slack";
 
@@ -34,6 +35,52 @@ export const auth = betterAuth({
         required: false,
       },
     },
+  },
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // better-auth's mcp plugin only asks the user to consent when the
+      // authorize request itself says prompt=consent, and that request is
+      // written by the (dynamically registered, untrusted) client. Without
+      // this, a signed-in user who opens a crafted link silently hands an
+      // access token to whatever redirect URI the client registered. Forcing
+      // the prompt here also covers the resume-after-login path, because the
+      // plugin saves the query after this hook runs.
+      if (ctx.path === "/mcp/authorize") {
+        return { context: { query: { prompt: "consent" } } };
+      }
+      // The plugin's token endpoint doesn't check whether a code is still
+      // waiting for consent, so refuse those codes here.
+      if (ctx.path === "/mcp/token") {
+        const body = (
+          ctx.body instanceof FormData
+            ? Object.fromEntries(ctx.body.entries())
+            : (ctx.body ?? {})
+        ) as Record<string, unknown>;
+        if (
+          body["grant_type"] === "authorization_code" &&
+          typeof body["code"] === "string"
+        ) {
+          const verification =
+            await ctx.context.internalAdapter.findVerificationValue(
+              body["code"],
+            );
+          let pendingConsent = false;
+          try {
+            pendingConsent =
+              !!verification &&
+              JSON.parse(verification.value).requireConsent === true;
+          } catch {
+            pendingConsent = false;
+          }
+          if (pendingConsent) {
+            throw new APIError("UNAUTHORIZED", {
+              error: "invalid_grant",
+              error_description: "authorization has not been consented to",
+            });
+          }
+        }
+      }
+    }),
   },
   databaseHooks: {
     user: {
@@ -248,6 +295,19 @@ export const auth = betterAuth({
           },
         },
       ],
+    }),
+    // OAuth provider for MCP clients (see app/mcp/route.ts). Clients
+    // register dynamically and users sign in through the normal Hack Club
+    // login on /mcp/login, after which better-auth resumes the authorization.
+    // Every authorization then stops at /mcp/consent (forced in hooks.before).
+    mcp({
+      loginPage: "/mcp/login",
+      oidcConfig: {
+        loginPage: "/mcp/login",
+        consentPage: "/mcp/consent",
+        requirePKCE: true,
+      },
+      resource: `${(process.env["BETTER_AUTH_URL"] ?? "").replace(/\/+$/, "")}/mcp`,
     }),
   ],
 });

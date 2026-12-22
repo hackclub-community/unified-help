@@ -4,17 +4,14 @@ import { headers } from "next/headers";
 import { auth } from "./auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "./prisma";
-import {
-  createUser,
-  isParentMessageDeleted,
-  postMessageAsResolver,
-  replyAsUser,
-  sendAssignmentDM,
-} from "./slack";
+import { createUser } from "./slack";
 import { redirect } from "next/navigation";
-import { canCreateManagedProgram, isAdmin, isHelper, isOrg } from "./data";
+import { canCreateManagedProgram, isAdmin, isOrg } from "./data";
 import { throwIfNoAuth } from "./data";
 import { buildScraperUrl } from "./scraper";
+import { requireWebActor } from "./session";
+import * as ticketService from "./services/tickets";
+import * as aiClientService from "./services/ai-clients";
 
 // most of the HC CDN implementation was created with AI
 
@@ -279,6 +276,8 @@ export async function updateInfo(
   supportBotName: string,
   claimed: boolean,
   nPlus: boolean,
+  allowMcpReplies: boolean,
+  mcpDisclosure: string,
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
@@ -309,6 +308,8 @@ export async function updateInfo(
       createMessage: createMessage,
       resolveMessage: resolveMessage,
       supportBotName: supportBotName,
+      allowMcpReplies: allowMcpReplies,
+      mcpDisclosure: mcpDisclosure.trim().slice(0, 500),
       ...(admin && { claimed, nPlus }),
     },
   });
@@ -566,29 +567,14 @@ export async function reassignPoc(userId: string, programId: string) {
   });
   revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
+// Ticket actions delegate to app/lib/services/tickets.ts, which the MCP server
+// shares, so permission checks live in one place.
 export async function createTag(name: string, programId: string) {
-  await throwIfNoAuth();
-  const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
-
-  await prisma.tag.create({
-    data: {
-      programId: programId,
-      name: name,
-    },
-  });
+  await ticketService.createTag(await requireWebActor(), name, programId);
   revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function deleteTag(id: string, programId: string) {
-  await throwIfNoAuth();
-  const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
-
-  await prisma.tag.delete({
-    where: {
-      id: id,
-    },
-  });
+  await ticketService.deleteTag(await requireWebActor(), id, programId);
   revalidatePath(`/dashboard/programs/${programId}/settings`);
 }
 export async function connectTag(
@@ -596,579 +582,94 @@ export async function connectTag(
   ticketId: string,
   programId: string,
 ) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-await prisma.ticket.update({
-    where: {
-      id: ticketId,
-    },
-    data: {
-      tag: {
-        connect: {
-          id: tagId,
-        },
-      },
-    },
-  });
+  await ticketService.connectTag(
+    await requireWebActor(),
+    tagId,
+    ticketId,
+    programId,
+  );
 }
 export async function disconnectTag(
   tagId: string,
   ticketId: string,
   programId: string,
 ) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-  await prisma.ticket.update({
-    where: {
-      id: ticketId,
-    },
-    data: {
-      tag: {
-        disconnect: {
-          id: tagId,
-        },
-      },
-    },
-  });
+  await ticketService.disconnectTag(
+    await requireWebActor(),
+    tagId,
+    ticketId,
+    programId,
+  );
 }
 export async function assignTicketToHelper(
   ticketId: string,
   programId: string,
   helperId: string,
 ) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    include: { program: true, assignees: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-  if (!ticket.program.managed)
-    throw new Error("This program is not a managed program");
-
-  const isAssignedUser = await prisma.slackUser.count({
-    where: {
-      id: helperId,
-      programs: {
-        some: {
-          id: programId,
-        },
-      },
-    },
-  });
-  if (isAssignedUser === 0) throw new Error("Selected user is not a helper");
-  if (ticket.assignees.some((a) => a.id === helperId)) {
-    return;
-  }
-
-  await prisma.ticket.update({
-    where: {
-      id: ticketId,
-    },
-    data: {
-      assignees: {
-        connect: {
-          id: helperId,
-        },
-      },
-      status: ticket.status === 0 ? 1 : ticket.status,
-    },
-  });
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (session?.user?.slackId !== helperId) {
-    try {
-      await sendAssignmentDM(
-        helperId,
-        ticket.program.channelId,
-        ticket.messageId,
-        ticketId,
-        programId,
-        ticket.program.name
-      );
-    } catch (e) {
-      console.error("Failed to send assignment DM: ", e);
-    }
-  }
-
+  await ticketService.assignTicketToHelper(
+    await requireWebActor(),
+    ticketId,
+    programId,
+    helperId,
+  );
 }
 export async function unassignTicketUser(
   ticketId: string,
   programId: string,
   userId: string,
 ) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    include: { assignees: true, program: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-  if (!ticket.program.managed)
-    throw new Error("This program is not a managed program");
-  if (!ticket.assignees.some((a) => a.id === userId))
-    throw new Error("User is not assigned to this ticket");
-
-  const remaining = ticket.assignees.filter((a) => a.id !== userId);
-
-  await prisma.ticket.update({
-    where: {
-      id: ticketId,
-    },
-    data: {
-      assignees: {
-        disconnect: {
-          id: userId,
-        },
-      },
-      status: remaining.length === 0 ? 0 : ticket.status,
-    },
-  });
-
+  await ticketService.unassignTicketUser(
+    await requireWebActor(),
+    ticketId,
+    programId,
+    userId,
+  );
 }
 export async function reindexTicket(ticketId: string, programId: string) {
-  // this was ai generated as this is an admin-only feature
-  await throwIfNoAuth();
-  const admin = await isAdmin();
-  if (!admin) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.id) {
-    throw new Error("unauthenticated");
-  }
-
-  let resp: Response;
-  try {
-    resp = await fetch(buildScraperUrl(["api", "reindex-ticket", ticketId]), {
-      method: "POST",
-      body: JSON.stringify({
-        ticketId: ticketId,
-        actorId: session.user.id,
-      }),
-      headers: {
-        "Content-type": "application/json",
-        "x-api-key": process.env["SCRAPER_API_KEY"]!,
-      },
-    });
-  } catch {
-    throw new Error("SCRAPER_OFFLINE");
-  }
-  if (!resp.ok) {
-    const body = await resp.json().catch(() => null);
-    if (body && typeof body.error === "string") throw new Error(body.error);
-    throw new Error("Could not reindex ticket");
-  }
+  await ticketService.reindexTicket(
+    await requireWebActor(),
+    ticketId,
+    programId,
+  );
 }
 export async function indexThread(ticketId: string, programId: string) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-
-  let resp: Response;
-  try {
-    resp = await fetch(buildScraperUrl(["api", "index-thread", ticketId]), {
-      method: "POST",
-      body: JSON.stringify({
-        ticketId: ticketId,
-      }),
-      headers: {
-        "Content-type": "application/json",
-        "x-api-key": process.env["SCRAPER_API_KEY"]!,
-      },
-    });
-  } catch {
-    throw new Error("SCRAPER_OFFLINE");
-  }
-  if (!resp.ok) {
-    const body = await resp.json().catch(() => null);
-    if (body && typeof body.error === "string") throw new Error(body.error);
-    throw new Error("Could not index thread");
-  }
+  await ticketService.indexThread(await requireWebActor(), ticketId, programId);
 }
 export async function replyToTicket(
   ticketId: string,
   programId: string,
   message: string,
 ) {
-  if (message.length === 0) throw new Error("Message is too short");
-
-  let assignedFirst = false;
-
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.slackId) {
-    throw new Error("unauthenticated");
-  }
-
-  let ticket = await prisma.ticket.findUnique({
-    where: {
-      id: ticketId,
-    },
-    include: {
-      _count: {
-        select: {
-          assignees: true,
-        },
-      },
-      program: true,
-    },
-  });
-
-  if (!ticket) throw new Error("No ticket");
-  if (ticket.programId !== programId) throw new Error("unauthorized");
-  if (!ticket.program.allowReply)
-    throw new Error("Program has disabled replying");
-
-  if (
-    await isParentMessageDeleted(ticket.messageId, ticket.program.channelId)
-  ) {
-    throw new Error("PARENT_MESSAGE_DELETED");
-  }
-
-  const tokenRes = await auth.api.getAccessToken({
-    body: { providerId: "slack" },
-    headers: await headers(),
-  });
-  if (!tokenRes?.accessToken) {
-    throw new Error("SLACK_NOT_LINKED");
-  }
-
-  let r = await prisma.reply.create({
-    data: {
-      ticketId: ticketId,
-      slackUserId: session.user.slackId,
-      message: message,
-      dateCreated: new Date(),
-    },
-    include: {
-      slackUser: {
-        include: {
-          programs: true,
-        },
-      },
-    },
-  });
-  if (
-    r.slackUser.programs.some((p) => p.id === programId) &&
-    ticket.status !== 2
-  ) {
-    if (ticket._count.assignees === 0) {
-      // first user that responded!!
-      assignedFirst = true;
-      ticket = await prisma.ticket.update({
-        where: {
-          id: ticket.id,
-        },
-        data: {
-          firstResponseUserId: r.slackUserId,
-          assignDate: r.dateCreated,
-        },
-        include: {
-          _count: {
-            select: {
-              assignees: true,
-            },
-          },
-          program: true,
-        },
-      });
-    }
-    try {
-      ticket = await prisma.ticket.update({
-        where: {
-          id: ticketId,
-        },
-        data: {
-          assignees: {
-            connect: [{ id: r.slackUserId }],
-          },
-          status: 1,
-        },
-        include: {
-          _count: {
-            select: {
-              assignees: true,
-            },
-          },
-          program: true,
-        },
-      });
-    } catch (e) {
-      console.error("Problem assigning an assignee: ", e);
-      console.error("Occurred on ticket ", ticket.id);
-    }
-  }
-
-  const slackR = await replyAsUser(
-    tokenRes.accessToken,
-    ticket.messageId,
-    ticket.program.channelId,
+  await ticketService.replyToTicket(
+    await requireWebActor(),
+    ticketId,
+    programId,
     message,
   );
-
-  r = await prisma.reply.update({
-    where: {
-      id: r.id,
-    },
-    data: {
-      messageId: slackR.message?.ts,
-    },
-    include: {
-      slackUser: {
-        include: {
-          programs: true,
-        },
-      },
-    },
-  });
-  if (assignedFirst) {
-    ticket = await prisma.ticket.update({
-      where: {
-        id: ticket.id,
-      },
-      data: {
-        responseTime: Number(r.messageId) - Number(ticket.messageId),
-      },
-      include: {
-        _count: {
-          select: {
-            assignees: true,
-          },
-        },
-        program: true,
-      },
-    });
-  }
 }
 export async function resolveTicket(ticketId: string) {
-  await throwIfNoAuth();
-
-  const ticket = await prisma.ticket.findUnique({
-    where: {
-      id: ticketId,
-    },
-    include: {
-      program: true,
-    },
-  });
-
-  if (!ticket) return;
-  if (!ticket.program.allowResolver)
-    throw new Error("Program does not allow resolving through Unified Help");
-
-  const helper = await isHelper(ticket.programId);
-  if (!helper) throw new Error("unauthorized");
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.slackId) {
-    throw new Error("unauthenticated");
-  }
-
-  if (
-    await isParentMessageDeleted(ticket.messageId, ticket.program.channelId)
-  ) {
-    throw new Error("PARENT_MESSAGE_DELETED");
-  }
-
-  if (ticket.program.managed) {
-    await fetch(
-      buildScraperUrl(["api", "ticket", ticket.id, "resolve-managed"]),
-      {
-        method: "POST",
-        body: JSON.stringify({
-          ticketId: ticketId,
-          messageTs: ticket.messageId,
-          resolveTime: (Date.now() - Number(ticket.messageId) * 1000) / 1000,
-          resolveDate: new Date(),
-          actorId: session.user.slackUserId,
-        }),
-        headers: {
-          "Content-type": "application/json",
-          "x-api-key": process.env["SCRAPER_API_KEY"]!,
-        },
-      },
-    );
-  }
-  try {
-    await prisma.ticket.update({
-      where: {
-        id: ticket.id,
-      },
-      data: {
-        resolverId: session.user.slackId,
-        status: 2,
-      },
-      include: {
-        program: true,
-      },
-    });
-  } catch (e) {
-    console.error("Problem assigning a resolver: ", e);
-    console.error("Resolver: ", session.user.slackId);
-    console.error("Occurred on ticket ", ticket.id);
-    throw e;
-  }
-
-  await postMessageAsResolver(
-    ticket.messageId,
-    ticket.program.channelId,
-    "?resolve",
-    `Marked as resolved by <@${session.user.slackId}>.`,
-    ticket.program.nPlus,
-    ticket.id,
-    ticket.programId,
-  );
-
+  await ticketService.resolveTicket(await requireWebActor(), ticketId);
 }
 
 export async function resolveTicketWithMacro(
   ticketId: string,
   macroId: number,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   messageId: string,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   programId: string,
 ) {
-  await throwIfNoAuth();
-
-  await fetch(buildScraperUrl(["api", "ticket", ticketId, "resolve-with-macro"]), {
-    method: "POST",
-    body: JSON.stringify({
-      ticketId: ticketId,
-      resolveTime: (Date.now() - Number(messageId) * 1000) / 1000,
-      resolveDate: new Date(),
-      macroId: macroId,
-      threadTs: messageId,
-    }),
-    headers: {
-      "Content-type": "application/json",
-      "x-api-key": process.env["SCRAPER_API_KEY"]!,
-    },
-  });
+  // The thread timestamp and program are read from the database rather than
+  // trusted from the client.
+  await ticketService.resolveTicketWithMacro(
+    await requireWebActor(),
+    ticketId,
+    macroId,
+  );
 }
 
 export async function reopenTicket(ticketId: string) {
-  await throwIfNoAuth();
-
-  const ticket = await prisma.ticket.findUnique({
-    where: {
-      id: ticketId,
-    },
-    include: {
-      program: true,
-      assignees: true,
-    },
-  });
-
-  if (!ticket) return;
-  if (!ticket.program.allowResolver)
-    throw new Error("Program does not allow resolving through Unified Help");
-
-  const helper = await isHelper(ticket.programId);
-  if (!helper) throw new Error("unauthorized");
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.slackId) {
-    throw new Error("unauthenticated");
-  }
-
-  if (
-    await isParentMessageDeleted(ticket.messageId, ticket.program.channelId)
-  ) {
-    throw new Error("PARENT_MESSAGE_DELETED");
-  }
-
-  if (ticket.program.managed) {
-    await fetch(buildScraperUrl(["api", "ticket", ticketId, "reopen-managed"]), {
-      method: "POST",
-      body: JSON.stringify({
-        ticketId: ticketId,
-        actor: session.user.slackUserId,
-        threadTs: ticket.messageId,
-      }),
-      headers: {
-        "Content-type": "application/json",
-        "x-api-key": process.env["SCRAPER_API_KEY"]!,
-      },
-    });
-    return;
-  }
-  try {
-    await prisma.ticket.update({
-      where: {
-        id: ticket.id,
-      },
-      data: {
-        resolver: {
-          disconnect: true,
-        },
-        resolveTime: 0,
-        status: ticket.assignees.length > 0 ? 1 : 0,
-        resolveDate: null,
-      },
-      include: {
-        assignees: true,
-      },
-    });
-  } catch (e) {
-    console.error("Problem reopening: ", e);
-    console.error("Occurred on ticket ", ticket.id);
-    throw e;
-  }
-
-  await postMessageAsResolver(
-    ticket.messageId,
-    ticket.program.channelId,
-    "?reopen",
-    `This ticket was reopened by <@${session.user.slackId}>.`,
-    ticket.program.nPlus,
-    ticket.id,
-    ticket.programId,
-  );
-
+  await ticketService.reopenTicket(await requireWebActor(), ticketId);
 }
 
 export async function postINote(
@@ -1176,29 +677,12 @@ export async function postINote(
   programId: string,
   message: string,
 ) {
-  await throwIfNoAuth();
-  const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
-  const ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    select: { programId: true },
-  });
-  if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
-
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.slackId) {
-    throw new Error("unauthenticated");
-  }
-  await prisma.iNote.create({
-    data: {
-      ticketId: ticketId,
-      slackUserId: session.user.slackId,
-      message: message,
-    },
-  });
+  await ticketService.postINote(
+    await requireWebActor(),
+    ticketId,
+    programId,
+    message,
+  );
 }
 export async function deleteProgram(programId: string) {
   await throwIfNoAuth();
@@ -1240,26 +724,24 @@ export async function deleteProgram(programId: string) {
   redirect("/dashboard");
 }
 export async function deleteTicket(ticketId: string) {
-  await throwIfNoAuth();
-  const admin = await isAdmin();
-  if (!admin) throw new Error("Unauthorized");
+  const programId = await ticketService.deleteTicket(
+    await requireWebActor(),
+    ticketId,
+  );
+  redirect(`/dashboard/programs/${programId}`);
+}
 
-  await prisma.iNote.deleteMany({
-    where: {
-      ticketId: ticketId,
-    },
-  });
+// Connected AI (MCP) clients, managed from /dashboard/ai-clients. Each user
+// can only revoke their own tokens.
+export async function revokeAiClient(clientId: string) {
+  const actor = await requireWebActor();
+  if (typeof clientId !== "string" || !clientId) throw new Error("bad client");
+  await aiClientService.revokeAiClient(actor.userId, clientId);
+  revalidatePath("/dashboard/ai-clients");
+}
 
-  await prisma.reply.deleteMany({
-    where: {
-      ticketId: ticketId,
-    },
-  });
-
-  const ticket = await prisma.ticket.delete({
-    where: {
-      id: ticketId,
-    },
-  });
-  redirect(`/dashboard/programs/${ticket.programId}`);
+export async function revokeAllAiClients() {
+  const actor = await requireWebActor();
+  await aiClientService.revokeAllAiClients(actor.userId);
+  revalidatePath("/dashboard/ai-clients");
 }

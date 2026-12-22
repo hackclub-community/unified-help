@@ -25,6 +25,7 @@ import CommandPalette from "@/app/ui/command-palette";
 import {
   ArrowLeftIcon,
   BellIcon,
+  BotIcon,
   HomeIcon,
   InboxIcon,
   LayoutDashboardIcon,
@@ -452,6 +453,14 @@ export default function Sidebar({
                     </Switch.Content>
                   )}
                 </Switch>
+              </Dropdown.Item>
+
+              <Dropdown.Item
+                id="aiClients"
+                onClick={() => router.push("/dashboard/ai-clients")}
+              >
+                <BotIcon width={16} />
+                <Label>AI clients (MCP)</Label>
               </Dropdown.Item>
 
               {showEnableNotifications && (
