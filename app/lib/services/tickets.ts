@@ -43,6 +43,26 @@ async function getTicketInProgram(ticketId: string, programId: string) {
   return ticket;
 }
 
+function loadTicket(ticketId: string) {
+  return prisma.ticket.findUnique({
+    where: { id: ticketId },
+    include: {
+      _count: { select: { assignees: true } },
+      program: true,
+    },
+  });
+}
+
+function requireMcpResolveAllowed(
+  actor: Actor,
+  program: { allowMcpResolve: boolean },
+) {
+  if (actor.via === "mcp" && !program.allowMcpResolve)
+    throw new ServiceError(
+      "This program does not allow resolving or reopening through AI clients (MCP). A program organizer can enable it in the program's settings.",
+    );
+}
+
 export async function replyToTicket(
   actor: Actor,
   ticketId: string,
@@ -51,18 +71,9 @@ export async function replyToTicket(
 ) {
   if (message.trim().length === 0) throw new ServiceError("Message is too short");
 
-  let assignedFirst = false;
-
   await requireHelper(actor, programId);
-  const slackId = requireSlackId(actor);
 
-  let ticket = await prisma.ticket.findUnique({
-    where: { id: ticketId },
-    include: {
-      _count: { select: { assignees: true } },
-      program: true,
-    },
-  });
+  const ticket = await loadTicket(ticketId);
 
   if (!ticket) throw new ServiceError("No ticket");
   if (ticket.programId !== programId) throw new ServiceError("unauthorized");
@@ -86,6 +97,14 @@ export async function replyToTicket(
     throw new ServiceError("PARENT_MESSAGE_DELETED");
   }
 
+  return await postAsHelper(actor, ticketId, text);
+}
+
+// Posts a message to a ticket's thread as the helper and records it as their
+// reply. Callers check their own permissions first.
+async function postAsHelper(actor: Actor, ticketId: string, text: string) {
+  const slackId = requireSlackId(actor);
+
   // Server-side lookup by user ID, so this works with or without a cookie session.
   const tokenRes = await auth.api
     .getAccessToken({
@@ -95,6 +114,12 @@ export async function replyToTicket(
   if (!tokenRes?.accessToken) {
     throw new ServiceError("SLACK_NOT_LINKED");
   }
+
+  let assignedFirst = false;
+
+  let ticket = await loadTicket(ticketId);
+  if (!ticket) throw new ServiceError("No ticket");
+  const programId = ticket.programId;
 
   let r = await prisma.reply.create({
     data: {
@@ -186,6 +211,7 @@ export async function resolveTicket(actor: Actor, ticketId: string) {
     throw new ServiceError(
       "Program does not allow resolving through Unified Help",
     );
+  requireMcpResolveAllowed(actor, ticket.program);
   const slackId = requireSlackId(actor);
 
   if (
@@ -225,14 +251,35 @@ export async function resolveTicket(actor: Actor, ticketId: string) {
     throw e;
   }
 
+  await postNotice(
+    actor,
+    ticket,
+    "?resolve",
+    `Marked as resolved by <@${slackId}>.`,
+  );
+}
+
+// N+ programs take the bare command as a reply from the helper. Other programs
+// get the notice from the resolver account.
+async function postNotice(
+  actor: Actor,
+  ticket: {
+    id: string;
+    messageId: string;
+    program: { channelId: string; nPlus: boolean };
+  },
+  command: string,
+  intro: string,
+) {
+  if (ticket.program.nPlus) {
+    await postAsHelper(actor, ticket.id, command);
+    return;
+  }
   await postMessageAsResolver(
     ticket.messageId,
     ticket.program.channelId,
-    "?resolve",
-    `Marked as resolved by <@${slackId}>.`,
-    ticket.program.nPlus,
-    ticket.id,
-    ticket.programId,
+    command,
+    intro,
   );
 }
 
@@ -253,6 +300,7 @@ export async function resolveTicketWithMacro(
     throw new ServiceError(
       "Program does not allow resolving through Unified Help",
     );
+  requireMcpResolveAllowed(actor, ticket.program);
   if (!Number.isInteger(macroId) || !RESOLVE_MACROS[macroId])
     throw new ServiceError("Unknown macro");
 
@@ -285,6 +333,7 @@ export async function reopenTicket(actor: Actor, ticketId: string) {
     throw new ServiceError(
       "Program does not allow resolving through Unified Help",
     );
+  requireMcpResolveAllowed(actor, ticket.program);
   const slackId = requireSlackId(actor);
 
   if (
@@ -324,14 +373,11 @@ export async function reopenTicket(actor: Actor, ticketId: string) {
     throw e;
   }
 
-  await postMessageAsResolver(
-    ticket.messageId,
-    ticket.program.channelId,
+  await postNotice(
+    actor,
+    ticket,
     "?reopen",
     `This ticket was reopened by <@${slackId}>.`,
-    ticket.program.nPlus,
-    ticket.id,
-    ticket.programId,
   );
 }
 

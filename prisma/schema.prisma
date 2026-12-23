@@ -71,6 +71,8 @@ model Program {
   nPlus           Boolean     @default(false)
   // Whether AI clients connected through the MCP server may reply to tickets
   allowMcpReplies Boolean     @default(false)
+  // Whether AI clients connected through the MCP server may resolve and reopen tickets
+  allowMcpResolve Boolean     @default(false)
   // Optional text appended to every reply posted through the MCP server
   mcpDisclosure   String      @default("")
 

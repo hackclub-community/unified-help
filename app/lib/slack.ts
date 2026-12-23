@@ -1,7 +1,6 @@
 import { WebClient } from "@slack/web-api";
 import { prisma } from "./prisma";
 import { FlaronUserResponse, SlackAttachment } from "./types";
-import { replyToTicket } from "./actions";
 
 const web = new WebClient(process.env["SLACK_BOT_TOKEN"]);
 
@@ -229,49 +228,42 @@ export async function postMessageAsResolver(
   channel: string,
   message: string,
   intro: string,
-  nPlus: boolean,
-  ticketId: string,
-  programId: string,
 ) {
-  if (nPlus) {
-    await replyToTicket(ticketId, programId, message);
-  } else {
-    const safeMessage = sanitize(message);
-    await fetch("https://slack.com/api/chat.postMessage", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
-      },
-      body: new URLSearchParams({
-        token: process.env["SLACK_XOXC_TOKEN"]!,
-        channel: channel,
-        thread_ts: threadTs,
-        text: intro,
-      }),
-    });
-    await fetch("https://slack.com/api/chat.postMessage", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
-      },
-      body: new URLSearchParams({
-        token: process.env["SLACK_XOXC_TOKEN"]!,
-        channel: channel,
-        thread_ts: threadTs,
-        blocks: JSON.stringify([
-          {
-            type: "section",
-            text: {
-              type: "mrkdwn",
-              text: safeMessage,
-            },
+  const safeMessage = sanitize(message);
+  await fetch("https://slack.com/api/chat.postMessage", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
+    },
+    body: new URLSearchParams({
+      token: process.env["SLACK_XOXC_TOKEN"]!,
+      channel: channel,
+      thread_ts: threadTs,
+      text: intro,
+    }),
+  });
+  await fetch("https://slack.com/api/chat.postMessage", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
+    },
+    body: new URLSearchParams({
+      token: process.env["SLACK_XOXC_TOKEN"]!,
+      channel: channel,
+      thread_ts: threadTs,
+      blocks: JSON.stringify([
+        {
+          type: "section",
+          text: {
+            type: "mrkdwn",
+            text: safeMessage,
           },
-        ]),
-      }),
-    });
-  }
+        },
+      ]),
+    }),
+  });
 }
 export async function sendAssignmentDM(
   assigneeId: string,

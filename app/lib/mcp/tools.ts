@@ -269,7 +269,7 @@ export function registerTools(server: McpServer) {
     "resolve_ticket",
     {
       title: "Resolve ticket",
-      description: `Marks a ticket resolved and posts the resolution notice in its thread. The program must allow resolving through Unified Help. Managed programs can resolve with a macro, which also posts a canned message: ${tickets.RESOLVE_MACROS.map((m) => `"${m.label.toLowerCase()}"`).join(", ")}.`,
+      description: `Marks a ticket resolved and posts the resolution notice in its thread. The program must allow resolving through Unified Help and allow resolving through AI clients. Managed programs can resolve with a macro, which also posts a canned message: ${tickets.RESOLVE_MACROS.map((m) => `"${m.label.toLowerCase()}"`).join(", ")}.`,
       inputSchema: z.object({
         ticketId: z.string(),
         macro: z
@@ -296,7 +296,7 @@ export function registerTools(server: McpServer) {
     {
       title: "Reopen ticket",
       description:
-        "Reopens a resolved ticket and posts a notice in its thread. The program must allow resolving through Unified Help.",
+        "Reopens a resolved ticket and posts a notice in its thread. The program must allow resolving through Unified Help and allow resolving through AI clients.",
       inputSchema: z.object({ ticketId: z.string() }),
       annotations: WRITE,
     },

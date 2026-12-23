@@ -165,6 +165,7 @@ export async function listPrograms(actor: Actor) {
       actor.isAdmin || p.usersOrganizing.some((u) => u.id === actor.userId),
     canReplyViaMcp: p.allowReply && p.allowMcpReplies,
     canResolveViaUnifiedHelp: p.allowResolver,
+    canResolveViaMcp: p.allowResolver && p.allowMcpResolve,
   }));
 }
 
@@ -197,6 +198,7 @@ export async function getProgramDetail(actor: Actor, programId: string) {
     managed: p.managed,
     allowReply: p.allowReply,
     allowMcpReplies: p.allowMcpReplies,
+    allowMcpResolve: p.allowMcpResolve,
     mcpDisclosure: p.mcpDisclosure || null,
     allowResolver: p.allowResolver,
     resolveKeyword: p.resolveKeyword || null,
@@ -376,6 +378,7 @@ export async function getTicketDetail(
       managed: t.program.managed,
       allowReply: t.program.allowReply,
       allowMcpReplies: t.program.allowMcpReplies,
+      allowMcpResolve: t.program.allowMcpResolve,
       allowResolver: t.program.allowResolver,
     },
     status: statusName(t.status),

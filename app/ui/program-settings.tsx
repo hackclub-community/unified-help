@@ -153,6 +153,9 @@ export default function ProgramSettings({
   const [allowMcpReplies, setAllowMcpReplies] = useState(
     program.allowMcpReplies,
   );
+  const [allowMcpResolve, setAllowMcpResolve] = useState(
+    program.allowMcpResolve,
+  );
   const [mcpDisclosure, setMcpDisclosure] = useState(program.mcpDisclosure);
   const [imageLink, setImageLink] = useState(program.logo);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -305,6 +308,7 @@ export default function ProgramSettings({
       nPlus,
       allowMcpReplies,
       mcpDisclosure,
+      allowMcpResolve,
     );
     setImageFile(null);
     setImageLink(savedLogo);
@@ -583,6 +587,20 @@ export default function ProgramSettings({
               "You must invite the @Unified Help Helper to your channel, and it must be added as a helper in your support bot&apos;s dashboard. Note that resolves in your support bot&apos;s dashboard will be attributed to Unified Help, not the helper. If you enable this, we highly recommend to link a helper channel ID, not a helper user group for security purposes."}
           </Description>
         </Switch>
+        {allowResolver && (
+          <Switch isSelected={allowMcpResolve} onChange={setAllowMcpResolve}>
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              Allow resolving and reopening from AI clients (MCP)
+            </Switch.Content>
+            <Description>
+              Helpers who connect an AI client to Unified Help&apos;s MCP server
+              can resolve and reopen tickets through it.
+            </Description>
+          </Switch>
+        )}
         {allowReply && (
           <>
             <Switch isSelected={allowMcpReplies} onChange={setAllowMcpReplies}>

@@ -278,6 +278,7 @@ export async function updateInfo(
   nPlus: boolean,
   allowMcpReplies: boolean,
   mcpDisclosure: string,
+  allowMcpResolve: boolean,
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
@@ -310,6 +311,7 @@ export async function updateInfo(
       supportBotName: supportBotName,
       allowMcpReplies: allowMcpReplies,
       mcpDisclosure: mcpDisclosure.trim().slice(0, 500),
+      allowMcpResolve: allowMcpResolve,
       ...(admin && { claimed, nPlus }),
     },
   });
