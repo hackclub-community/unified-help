@@ -28,6 +28,11 @@ const SLACK_WORKSPACE_URL =
 const MENTION_PILL =
   "inline-flex items-center gap-1 align-baseline rounded-full bg-current/10 py-px pl-1 pr-2 text-[0.92em] font-medium leading-5 no-underline ring-1 ring-inset ring-current/15 transition-colors hover:bg-current/20";
 
+// Skeletons inside bubbles use the text color so they stand out on both the
+// accent and default backgrounds. The default surface tint blends into them.
+// `!` keeps this above the HeroUI skeleton background.
+const SKELETON_IN_BUBBLE = "!bg-current/15";
+
 // ---------- Types ----------
 
 interface SlackPattern {
@@ -277,7 +282,18 @@ function parseSlackText(
       render: (m, key) => {
         const id = m[1];
         const fallback = m[2] ?? id;
-        const user = resolvedUsers[id] ?? getCachedUser(id);
+        const user =
+          resolvedUsers[id] !== undefined
+            ? resolvedUsers[id]
+            : getCachedUser(id);
+        if (user === undefined) {
+          return (
+            <Skeleton
+              key={key}
+              className={`${SKELETON_IN_BUBBLE} inline-block align-middle h-5 w-24 rounded-full`}
+            />
+          );
+        }
         return (
           <a
             key={key}
@@ -315,7 +331,7 @@ function parseSlackText(
           return (
             <Skeleton
               key={key}
-              className="inline-block align-middle h-4 w-24 rounded-md"
+              className={`${SKELETON_IN_BUBBLE} inline-block align-middle h-4 w-24 rounded-md`}
             />
           );
         }
@@ -374,7 +390,7 @@ function parseSlackText(
           return (
             <Skeleton
               key={key}
-              className="inline-block align-middle size-5 rounded-sm"
+              className={`${SKELETON_IN_BUBBLE} inline-block align-middle size-5 rounded-sm`}
             />
           );
         }

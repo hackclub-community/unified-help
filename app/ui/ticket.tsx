@@ -330,6 +330,7 @@ export default function TicketUI({
   const [mention, setMention] = useState<MentionState | null>(null);
   const [mentionResults, setMentionResults] = useState<MentionOption[]>([]);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [mentionLoading, setMentionLoading] = useState(false);
   // Maps labels inserted from the mention menu ("@name") to Slack's syntax.
   const mentionTokens = useRef(new Map<string, string>());
   const [pendingMessages, setPendingMessages] = useState<PendingMessage[]>([]);
@@ -566,6 +567,7 @@ export default function TicketUI({
   useEffect(() => {
     if (!mentionTrigger || mentionText.length < 2) return;
     let cancelled = false;
+    setMentionLoading(true);
     const timeout = setTimeout(async () => {
       const results: MentionOption[] =
         mentionTrigger === "@"
@@ -595,6 +597,7 @@ export default function TicketUI({
       if (!cancelled) {
         setMentionResults(results.slice(0, 8));
         setMentionIndex(0);
+        setMentionLoading(false);
       }
     }, 250);
     return () => {
@@ -603,8 +606,9 @@ export default function TicketUI({
     };
   }, [mentionTrigger, mentionText]);
 
-  const showMentions =
-    mention !== null && mentionText.length >= 2 && mentionResults.length > 0;
+  const showMentions = mention !== null && mentionText.length >= 2;
+  const hasSuggestions =
+    showMentions && !mentionLoading && mentionResults.length > 0;
   const activeMentionIndex = Math.min(
     mentionIndex,
     Math.max(mentionResults.length - 1, 0),
@@ -630,8 +634,8 @@ export default function TicketUI({
     const label = `${mention.trigger}${option.name}`;
     const token =
       option.kind === "user"
-        ? `<@${option.id}|${option.name}>`
-        : `<#${option.id}|${option.name}>`;
+        ? `<@${option.id}>`
+        : `<#${option.id}>`;
     mentionTokens.current.set(label, token);
     setMessage(
       `${message.slice(0, mention.start)}${label} ${message.slice(mention.end)}`,
@@ -1490,7 +1494,17 @@ export default function TicketUI({
                           aria-label="Mention suggestions"
                           className="absolute bottom-full left-0 right-0 z-20 mb-2 flex max-h-72 flex-col gap-0.5 overflow-y-auto rounded-2xl border bg-surface p-1.5 shadow-surface"
                         >
-                          {mentionResults.map((option, i) => (
+                          {mentionLoading && (
+                            <div className="px-2.5 py-2 text-sm text-muted">
+                              Searching...
+                            </div>
+                          )}
+                          {!mentionLoading && mentionResults.length === 0 && (
+                            <div className="px-2.5 py-2 text-sm text-muted">
+                              No results
+                            </div>
+                          )}
+                          {!mentionLoading && mentionResults.map((option, i) => (
                             <button
                               key={`${option.kind}-${option.id}`}
                               type="button"
@@ -1552,7 +1566,10 @@ export default function TicketUI({
                         value={message}
                         onKeyDown={(e) => {
                           if (showMentions) {
-                            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                            if (
+                              hasSuggestions &&
+                              (e.key === "ArrowDown" || e.key === "ArrowUp")
+                            ) {
                               e.preventDefault();
                               const step = e.key === "ArrowDown" ? 1 : -1;
                               setMentionIndex(
@@ -1563,7 +1580,10 @@ export default function TicketUI({
                               );
                               return;
                             }
-                            if (e.key === "Enter" || e.key === "Tab") {
+                            if (
+                              hasSuggestions &&
+                              (e.key === "Enter" || e.key === "Tab")
+                            ) {
                               e.preventDefault();
                               insertMention(mentionResults[activeMentionIndex]);
                               return;
