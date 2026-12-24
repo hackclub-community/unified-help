@@ -332,6 +332,10 @@ export async function createProgram(
     throw new Error("unauthenticated");
   }
 
+  if (!isAdmin()) {
+    throw new Error("unauthorized");
+  }
+
   let validatedLogo = "";
   if (logoFile) {
     validatedLogo = await uploadLogoToCdn(logoFile);
