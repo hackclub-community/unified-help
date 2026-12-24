@@ -332,7 +332,7 @@ export async function createProgram(
     throw new Error("unauthenticated");
   }
 
-  if (!isAdmin()) {
+  if (await isAdmin()) {
     throw new Error("unauthorized");
   }
 
