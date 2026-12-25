@@ -3,6 +3,7 @@ import { auth } from "@/app/lib/auth";
 import { registerPrompts } from "@/app/lib/mcp/prompts";
 import { limitToolCalls } from "@/app/lib/mcp/rate-limit";
 import { registerTools } from "@/app/lib/mcp/tools";
+import { getActorByUserId } from "@/app/lib/services/actor";
 
 // Unified Help's MCP server. Clients connect to <BETTER_AUTH_URL>/mcp and
 // sign in with OAuth (better-auth's mcp plugin); every tool acts as that user.
@@ -20,6 +21,7 @@ const handler = createMcpHandler(
 
 // withMcpAuth hands the same Request to the verifier and the handler, so the
 // verifier can record which user a request belongs to for the rate limiter.
+// Admins are not recorded, which exempts them from the limit.
 const userByRequest = new WeakMap<Request, string>();
 
 const authHandler = withMcpAuth(
@@ -30,7 +32,8 @@ const authHandler = withMcpAuth(
       .getMcpSession({ headers: req.headers })
       .catch(() => null);
     if (!session || !session.userId) return undefined;
-    userByRequest.set(req, session.userId);
+    const actor = await getActorByUserId(session.userId, "mcp");
+    if (actor && !actor.isAdmin) userByRequest.set(req, session.userId);
     return {
       token: session.accessToken,
       clientId: session.clientId,
