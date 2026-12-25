@@ -7,6 +7,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
 import { prisma } from "./prisma";
 import { createUser } from "./slack";
+import { writeAuditLog } from "./audit";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -36,6 +37,18 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    session: {
+      create: {
+        // Banned users can't start a new session, so signing in fails.
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { banned: true },
+          });
+          if (user?.banned) return false;
+        },
+      },
+    },
     user: {
       create: {
         // Bootstrap the first-ever user as an admin. This runs *after* the
@@ -49,6 +62,15 @@ export const auth = betterAuth({
               where: { id: user.id },
               data: { isAdmin: true },
             });
+            await writeAuditLog(
+              { userId: user.id, slackId: null },
+              {
+                action: "user.admin.grant",
+                targetType: "user",
+                targetId: user.id,
+                details: { reason: "first_user_bootstrap" },
+              },
+            );
           }
         },
       },

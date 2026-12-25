@@ -7,9 +7,14 @@ import {
   ComboBox,
   Input,
   Key,
+  Label,
   ListBox,
+  Modal,
   Tabs,
+  TextField,
+  toast,
 } from "@heroui/react";
+import { setSlackUserBanned } from "../lib/actions";
 import {
   AnswerActivity,
   SlackUserDetailed,
@@ -23,10 +28,12 @@ import {
   CircleQuestionMarkIcon,
   ClockCheckIcon,
   ReplyIcon,
+  ShieldBanIcon,
   SquareArrowOutUpRightIcon,
   UserCheckIcon,
   TicketIcon,
   MessageCircleIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
 import Image from "next/image";
@@ -48,6 +55,7 @@ export default function ProfileUI({
   repliesCount,
   repliedTickets,
   programs,
+  isAdmin,
 }: {
   profile: SlackUserDetailed;
   program?: Program;
@@ -60,10 +68,13 @@ export default function ProfileUI({
   repliesCount: number;
   repliedTickets: TicketWithAssigneesAndProgram[];
   programs: Program[];
+  isAdmin: boolean;
 }) {
   const [selectedKey, setSelectedKey] = useState<Key | null>(
     program ? (program.id as string) : "all",
   );
+  const [banReason, setBanReason] = useState("");
+  const [banning, setBanning] = useState(false);
 
   const router = useRouter();
 
@@ -75,6 +86,29 @@ export default function ProfileUI({
       return;
     }
     router.push(`/profile/${profile.id}/program/${key}`);
+  }
+
+  const isBanned = profile.users.some((u) => u.banned);
+  const hasAdminAccount = profile.users.some((u) => u.isAdmin);
+  const banReasonText = profile.users.find((u) => u.banReason)?.banReason;
+
+  async function handleBanToggle(banned: boolean) {
+    setBanning(true);
+    try {
+      await setSlackUserBanned(profile.id, banned, banReason);
+      setBanReason("");
+      toast(banned ? "User banned" : "User unbanned", {
+        indicator: <ShieldBanIcon />,
+      });
+    } catch (e) {
+      const errMsg = e instanceof Error ? e.message : String(e);
+      toast(errMsg, {
+        indicator: <TriangleAlertIcon />,
+        variant: "danger",
+      });
+    } finally {
+      setBanning(false);
+    }
   }
 
   return (
@@ -94,7 +128,11 @@ export default function ProfileUI({
             <div className="flex gap-2 items-center">
               <p className="text-2xl font-bold">{profile.username}</p>
               {profile.isBot && <Chip>Bot</Chip>}
+              {isBanned && <Chip color="danger">Banned</Chip>}
             </div>
+            {isBanned && banReasonText && (
+              <p className="text-danger text-sm">Reason: {banReasonText}</p>
+            )}
 
             <div className="flex flex-row gap-1 text-muted items-center">
               <pre>{profile.id}</pre>
@@ -125,14 +163,72 @@ export default function ProfileUI({
             </div>
           </div>
         </div>
-        <Link
-          href={`https://hackclub.enterprise.slack.com/team/${profile.id}`}
-          target="_blank"
-        >
-          <Button>
-            Open in Slack <SquareArrowOutUpRightIcon />
-          </Button>
-        </Link>
+        <div className="flex gap-2 items-center">
+          {isAdmin && profile.users.length > 0 && !hasAdminAccount && (
+            <>
+              {isBanned ? (
+                <Button
+                  variant="secondary"
+                  isPending={banning}
+                  onClick={() => handleBanToggle(false)}
+                >
+                  Unban user
+                </Button>
+              ) : (
+                <Modal>
+                  <Button variant="danger">
+                    <ShieldBanIcon />
+                    Ban user
+                  </Button>
+                  <Modal.Backdrop>
+                    <Modal.Container>
+                      <Modal.Dialog>
+                        <Modal.CloseTrigger />
+                        <Modal.Header>
+                          <Modal.Heading>Ban {profile.username}</Modal.Heading>
+                        </Modal.Header>
+                        <Modal.Body>
+                          <div className="flex flex-col gap-2">
+                            <p className="text-muted">
+                              They will be signed out and unable to sign in to
+                              Unified Help until they are unbanned.
+                            </p>
+                            <TextField
+                              value={banReason}
+                              onChange={setBanReason}
+                            >
+                              <Label>Reason (optional)</Label>
+                              <Input variant="secondary" />
+                            </TextField>
+                          </div>
+                        </Modal.Body>
+                        <Modal.Footer>
+                          <Button
+                            slot="close"
+                            variant="danger"
+                            isPending={banning}
+                            onClick={() => handleBanToggle(true)}
+                          >
+                            <ShieldBanIcon />
+                            Ban
+                          </Button>
+                        </Modal.Footer>
+                      </Modal.Dialog>
+                    </Modal.Container>
+                  </Modal.Backdrop>
+                </Modal>
+              )}
+            </>
+          )}
+          <Link
+            href={`https://hackclub.enterprise.slack.com/team/${profile.id}`}
+            target="_blank"
+          >
+            <Button>
+              Open in Slack <SquareArrowOutUpRightIcon />
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-row items-center justify-between">

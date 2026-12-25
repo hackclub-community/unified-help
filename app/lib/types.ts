@@ -161,6 +161,9 @@ export type ProgramWithCount = Prisma.ProgramGetPayload<{
 export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
   include: {
     programs: true;
+    users: {
+      select: { id: true; isAdmin: true; banned: true; banReason: true };
+    };
     createdTickets: {
       include: {
         program: true;

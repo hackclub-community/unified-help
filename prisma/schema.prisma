@@ -144,6 +144,9 @@ model User {
   sessions      Session[]
   accounts      Account[]
   isAdmin       Boolean   @default(false)
+  banned        Boolean   @default(false)
+  banReason     String?
+  bannedAt      DateTime?
 
   slackId     String?
   slackUserId String?
@@ -202,4 +205,20 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  actorUserId  String?
+  actorSlackId String?
+  action       String
+  targetType   String
+  targetId     String?
+  programId    String?
+  details      Json?
+
+  @@index([programId, createdAt])
+  @@index([actorUserId])
+  @@index([createdAt])
 }

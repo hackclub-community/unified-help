@@ -4,7 +4,7 @@ import { getPrograms, getUser } from "../lib/data";
 import { Card } from "@heroui/react";
 import Link from "next/link";
 import Image from "next/image";
-import { PlusSquareIcon } from "lucide-react";
+import { PlusSquareIcon, ScrollTextIcon } from "lucide-react";
 import NotLoggedIn from "../ui/not-logged-in";
 import { Metadata } from "next";
 
@@ -84,6 +84,14 @@ export default async function DashboardPage() {
             <Card className="w-96 flex flex-row border-dashed border-2 border-muted">
               <PlusSquareIcon width={16} />
               <b>Create program</b>
+            </Card>
+          </Link>
+        )}
+        {user.isAdmin && (
+          <Link href="/dashboard/admin/logs">
+            <Card className="w-96 flex flex-row border-dashed border-2 border-muted">
+              <ScrollTextIcon width={16} />
+              <b>Audit logs</b>
             </Card>
           </Link>
         )}

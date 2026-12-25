@@ -7,6 +7,7 @@ import { prisma } from "./prisma";
 import {
   createUser,
   isParentMessageDeleted,
+  notifyAdmins,
   postMessageAsResolver,
   replyAsUser,
   sendAssignmentDM,
@@ -15,6 +16,20 @@ import { redirect } from "next/navigation";
 import { canCreateManagedProgram, isAdmin, isHelper, isOrg } from "./data";
 import { throwIfNoAuth } from "./data";
 import { buildScraperUrl } from "./scraper";
+import { diffFields, writeAuditLog, type AuditEntry } from "./audit";
+
+async function auditAction(entry: AuditEntry) {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  await writeAuditLog(
+    {
+      userId: session?.user?.id ?? null,
+      slackId: session?.user?.slackId ?? null,
+    },
+    entry,
+  );
+}
 
 // most of the HC CDN implementation was created with AI
 
@@ -166,6 +181,20 @@ export async function startBacklog(
   if (!resp.ok) {
     throw new Error("Could not start backlog job");
   }
+  const program = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { name: true },
+  });
+  await notifyAdmins(
+    `A backlog job was started for ${program?.name ?? programId} by <@${session.user.slackId}> (${backlogFrom ?? "beginning"} to ${backlogTo ?? "now"}).`,
+  );
+  await auditAction({
+    action: "program.backlog.start",
+    targetType: "program",
+    targetId: programId,
+    programId,
+    details: { backlogFrom: backlogFrom ?? null, backlogTo: backlogTo ?? null },
+  });
   revalidatePath(`/programs/${programId}/settings`);
 }
 
@@ -193,6 +222,12 @@ export async function stopBacklog(programId: string) {
   if (!resp.ok) {
     throw new Error("Could not stop backlog job");
   }
+  await auditAction({
+    action: "program.backlog.stop",
+    targetType: "program",
+    targetId: programId,
+    programId,
+  });
   revalidatePath(`/programs/${programId}/settings`);
 }
 
@@ -216,6 +251,12 @@ export async function addAsHelper(
         },
       },
     },
+  });
+  await auditAction({
+    action: "program.helper.add",
+    targetType: "slack_user",
+    targetId: slackId,
+    programId,
   });
   if (revalidate) {
     revalidatePath(`/programs/${programId}/settings`);
@@ -248,6 +289,12 @@ export async function removeHelper(slackId: string, programId: string) {
       },
     },
   });
+  await auditAction({
+    action: "program.helper.remove",
+    targetType: "slack_user",
+    targetId: slackId,
+    programId,
+  });
   revalidatePath(`/programs/${programId}/settings`);
 }
 
@@ -255,6 +302,10 @@ export async function saveUserGroup(groupId: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
   if (!org) throw new Error("unauthorized");
+  const current = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { userGroup: true },
+  });
   await prisma.program.update({
     where: {
       id: programId,
@@ -263,17 +314,17 @@ export async function saveUserGroup(groupId: string, programId: string) {
       userGroup: groupId,
     },
   });
+  await auditAction({
+    action: "program.user_group.update",
+    targetType: "program",
+    targetId: programId,
+    programId,
+    details: { from: current?.userGroup ?? null, to: groupId },
+  });
   indexUsersFromUserGroup(groupId, programId); // not async on purpose :p
   revalidatePath(`/programs/${programId}/settings`);
 }
-export async function saveHelperChannelId(
-  channelId: string,
-  programId: string,
-) {
-  await throwIfNoAuth();
-  const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
-  if (!(await isAdmin())) throw new Error("unauthorized");
+async function writeHelperChannelId(channelId: string, programId: string) {
   await prisma.program.update({
     where: {
       id: programId,
@@ -283,6 +334,38 @@ export async function saveHelperChannelId(
     },
   });
   indexUsersFromChannel(channelId, programId); // not async on purpose :p
+}
+export async function saveHelperChannelId(
+  channelId: string,
+  programId: string,
+) {
+  await throwIfNoAuth();
+  const org = await isOrg(programId);
+  if (!org) throw new Error("unauthorized");
+  if (!(await isAdmin())) throw new Error("unauthorized");
+  const current = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { name: true, helperChannelId: true },
+  });
+  await writeHelperChannelId(channelId, programId);
+  if (current?.helperChannelId && current.helperChannelId !== channelId) {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+    await notifyAdmins(
+      `The organizer channel ID for ${current.name} was changed from ${current.helperChannelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+    );
+  }
+  await auditAction({
+    action: "program.helper_channel.update",
+    targetType: "program",
+    targetId: programId,
+    programId,
+    details: {
+      from: current?.helperChannelId ?? null,
+      to: channelId,
+    },
+  });
   revalidatePath(`/programs/${programId}/settings`);
 }
 export async function updateInfo(
@@ -315,13 +398,26 @@ export async function updateInfo(
 
   const admin = await isAdmin();
 
-  if (!admin) {
-    const current = await prisma.program.findUnique({
-      where: { id: programId },
-      select: { channelId: true },
-    });
-    if (current?.channelId !== channelId) throw new Error("unauthorized");
-  }
+  const current = await prisma.program.findUnique({
+    where: { id: programId },
+    select: {
+      name: true,
+      channelId: true,
+      canAutoIndex: true,
+      resolveKeyword: true,
+      allowResolver: true,
+      supportBotId: true,
+      allowReply: true,
+      logo: true,
+      createMessage: true,
+      resolveMessage: true,
+      supportBotName: true,
+      claimed: true,
+      nPlus: true,
+    },
+  });
+  if (!admin && current?.channelId !== channelId)
+    throw new Error("unauthorized");
 
   await prisma.program.update({
     where: {
@@ -342,6 +438,48 @@ export async function updateInfo(
       ...(admin && { claimed, nPlus }),
     },
   });
+  if (current) {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+    const changes = diffFields(current, {
+      name,
+      canAutoIndex,
+      resolveKeyword,
+      channelId,
+      allowResolver,
+      supportBotId,
+      allowReply,
+      logo: validatedLogo,
+      createMessage,
+      resolveMessage,
+      supportBotName,
+      ...(admin && { claimed, nPlus }),
+    });
+    if (Object.keys(changes).length > 0) {
+      await writeAuditLog(
+        {
+          userId: session?.user?.id ?? null,
+          slackId: session?.user?.slackId ?? null,
+        },
+        {
+          action: "program.update",
+          targetType: "program",
+          targetId: programId,
+          programId,
+          details: changes,
+        },
+      );
+    }
+  }
+  if (current && current.channelId !== channelId) {
+    const session = await auth.api.getSession({
+      headers: await headers(),
+    });
+    await notifyAdmins(
+      `The channel ID for ${name} was changed from ${current.channelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+    );
+  }
   revalidatePath(`/programs/${programId}/settings`);
   return validatedLogo;
 }
@@ -395,6 +533,26 @@ export async function createProgram(
       ...(admin && { claimed }),
     },
   });
+  await notifyAdmins(
+    `A new program, ${name}, was created by <@${session.user.slackId}>.`,
+  );
+  await writeAuditLog(
+    { userId: session.user.id, slackId: session.user.slackId ?? null },
+    {
+      action: "program.create",
+      targetType: "program",
+      targetId: program.id,
+      programId: program.id,
+      details: {
+        name,
+        channelId,
+        canAutoIndex,
+        resolveKeyword,
+        logo: validatedLogo,
+        claimed,
+      },
+    },
+  );
   redirect(`/programs/${program.id}`);
 }
 export async function createManagedProgram(
@@ -451,7 +609,26 @@ export async function createManagedProgram(
       pocUserId: session.user.id,
     },
   });
-  await saveHelperChannelId(orgChannelId, program.id);
+  await notifyAdmins(
+    `A new managed program, ${name}, was created by <@${session.user.slackId}>.`,
+  );
+  await writeHelperChannelId(orgChannelId, program.id);
+  await writeAuditLog(
+    { userId: session.user.id, slackId: session.user.slackId ?? null },
+    {
+      action: "program.managed.create",
+      targetType: "program",
+      targetId: program.id,
+      programId: program.id,
+      details: {
+        name,
+        channelId: helpChannelId,
+        helperChannelId: orgChannelId,
+        logo: validatedLogo,
+        supportBotName,
+      },
+    },
+  );
   redirect(`/programs/${program.id}/settings`);
 }
 export async function indexUsersFromUserGroup(
@@ -480,6 +657,15 @@ export async function indexUsersFromUserGroup(
   if (!resp.ok) {
     throw new Error("Could not start user indexing");
   }
+  await writeAuditLog(
+    { userId: session.user.id, slackId: session.user.slackId ?? null },
+    {
+      action: "program.users.index",
+      targetType: "user_group",
+      targetId: groupId,
+      programId,
+    },
+  );
   revalidatePath(`/programs/${programId}/settings`);
 }
 
@@ -509,6 +695,15 @@ export async function indexUsersFromChannel(
   if (!resp.ok) {
     throw new Error("Could not start user indexing");
   }
+  await writeAuditLog(
+    { userId: session.user.id, slackId: session.user.slackId ?? null },
+    {
+      action: "program.users.index",
+      targetType: "channel",
+      targetId: channelId,
+      programId,
+    },
+  );
   revalidatePath(`/programs/${programId}/settings`);
 }
 
@@ -527,6 +722,12 @@ export async function promoteHelper(userId: string, programId: string) {
         },
       },
     },
+  });
+  await auditAction({
+    action: "program.organizer.add",
+    targetType: "user",
+    targetId: userId,
+    programId,
   });
   revalidatePath(`/programs/${programId}/settings`);
 }
@@ -557,6 +758,12 @@ export async function demoteHelper(userId: string, programId: string) {
         },
       },
     },
+  });
+  await auditAction({
+    action: "program.organizer.remove",
+    targetType: "user",
+    targetId: userId,
+    programId,
   });
   revalidatePath(`/programs/${programId}/settings`);
 }
@@ -598,6 +805,13 @@ export async function reassignPoc(userId: string, programId: string) {
       },
     },
   });
+  await auditAction({
+    action: "program.poc.reassign",
+    targetType: "user",
+    targetId: userId,
+    programId,
+    details: { from: program.pocUserId, to: userId },
+  });
   revalidatePath(`/programs/${programId}/settings`);
 }
 export async function createTag(name: string, programId: string) {
@@ -605,11 +819,18 @@ export async function createTag(name: string, programId: string) {
   const org = await isOrg(programId);
   if (!org) throw new Error("unauthorized");
 
-  await prisma.tag.create({
+  const tag = await prisma.tag.create({
     data: {
       programId: programId,
       name: name,
     },
+  });
+  await auditAction({
+    action: "program.tag.create",
+    targetType: "tag",
+    targetId: tag.id,
+    programId,
+    details: { name },
   });
   revalidatePath(`/programs/${programId}/settings`);
 }
@@ -620,7 +841,7 @@ export async function deleteTag(id: string, programId: string) {
 
   const tag = await prisma.tag.findUnique({
     where: { id: id },
-    select: { programId: true },
+    select: { programId: true, name: true },
   });
   if (!tag || tag.programId !== programId) throw new Error("unauthorized");
 
@@ -628,6 +849,13 @@ export async function deleteTag(id: string, programId: string) {
     where: {
       id: id,
     },
+  });
+  await auditAction({
+    action: "program.tag.delete",
+    targetType: "tag",
+    targetId: id,
+    programId,
+    details: { name: tag.name },
   });
   revalidatePath(`/programs/${programId}/settings`);
 }
@@ -842,6 +1070,12 @@ export async function reindexTicket(ticketId: string, programId: string) {
     if (body && typeof body.error === "string") throw new Error(body.error);
     throw new Error("Could not reindex ticket");
   }
+  await auditAction({
+    action: "ticket.reindex",
+    targetType: "ticket",
+    targetId: ticketId,
+    programId,
+  });
   revalidatePath(`/programs/${programId}/ticket/${ticketId}`);
 }
 export async function indexThread(ticketId: string, programId: string) {
@@ -1278,6 +1512,10 @@ export async function deleteProgram(programId: string) {
   await throwIfNoAuth();
   const admin = await isAdmin();
   if (!admin) throw new Error("Unauthorized");
+  const deletedProgram = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { name: true },
+  });
   const tickets = await prisma.ticket.findMany({
     where: {
       programId: programId,
@@ -1310,6 +1548,13 @@ export async function deleteProgram(programId: string) {
       id: programId,
     },
   });
+  await auditAction({
+    action: "program.delete",
+    targetType: "program",
+    targetId: programId,
+    programId,
+    details: { name: deletedProgram?.name ?? null },
+  });
   revalidatePath("/dashboard");
   redirect("/dashboard");
 }
@@ -1335,5 +1580,62 @@ export async function deleteTicket(ticketId: string) {
       id: ticketId,
     },
   });
+  await auditAction({
+    action: "ticket.delete",
+    targetType: "ticket",
+    targetId: ticketId,
+    programId: ticket.programId,
+  });
   redirect(`/programs/${ticket.programId}`);
+}
+export async function setSlackUserBanned(
+  slackUserId: string,
+  banned: boolean,
+  reason?: string,
+) {
+  await throwIfNoAuth();
+  if (!(await isAdmin())) throw new Error("unauthorized");
+
+  const linkedUsers = await prisma.user.findMany({
+    where: { slackUserId },
+    select: { id: true, isAdmin: true },
+  });
+  if (linkedUsers.length === 0)
+    throw new Error("User is not registered on Unified Help");
+  if (linkedUsers.some((u) => u.isAdmin))
+    throw new Error("Admins can't be banned");
+
+  const trimmedReason = reason?.trim() || null;
+  await prisma.user.updateMany({
+    where: { slackUserId },
+    data: banned
+      ? { banned: true, banReason: trimmedReason, bannedAt: new Date() }
+      : { banned: false, banReason: null, bannedAt: null },
+  });
+  if (banned) {
+    await prisma.session.deleteMany({
+      where: { userId: { in: linkedUsers.map((u) => u.id) } },
+    });
+  }
+
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  const slackUser = await prisma.slackUser.findUnique({
+    where: { id: slackUserId },
+    select: { username: true },
+  });
+  await notifyAdmins(
+    `${slackUser?.username ?? slackUserId} was ${banned ? "banned" : "unbanned"} on Unified Help by <@${session?.user?.slackId}>${banned && trimmedReason ? ` (reason: ${trimmedReason})` : ""}.`,
+  );
+  await auditAction({
+    action: banned ? "user.ban" : "user.unban",
+    targetType: "slack_user",
+    targetId: slackUserId,
+    details: {
+      reason: banned ? trimmedReason : null,
+      userIds: linkedUsers.map((u) => u.id),
+    },
+  });
+  revalidatePath(`/profile/${slackUserId}`, "layout");
 }

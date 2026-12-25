@@ -313,6 +313,25 @@ export async function sendAssignmentDM(
   });
 }
 
+export async function notifyAdmins(text: string) {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { isAdmin: true, slackId: { not: null } },
+      select: { slackId: true },
+    });
+    const adminSlackIds = new Set(admins.map((a) => a.slackId as string));
+    await Promise.all(
+      Array.from(adminSlackIds).map((slackId) =>
+        web.chat
+          .postMessage({ channel: slackId, text, unfurl_links: false })
+          .catch((e) => console.error("Failed to DM admin: ", slackId, e)),
+      ),
+    );
+  } catch (e) {
+    console.error("Failed to notify admins: ", e);
+  }
+}
+
 export async function postMacroMessage(
   channelId: string,
   messageTs: string,

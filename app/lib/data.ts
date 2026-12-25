@@ -4,6 +4,7 @@ import { auth } from "./auth";
 import { prisma } from "./prisma";
 import { AnswerActivity } from "./types";
 import { buildScraperUrl } from "./scraper";
+import { ITEMS_PER_PAGE } from "./constants";
 
 export async function getUserAuthStatus() {
   const session = await auth.api.getSession({
@@ -11,6 +12,11 @@ export async function getUserAuthStatus() {
   });
   if (!session || !session.user || !session.user.id)
     return { status: "unauthenticated" };
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { banned: true },
+  });
+  if (user?.banned) return { status: "unauthenticated" };
   return { status: "authenticated" };
 }
 export async function throwIfNoAuth() {
@@ -39,6 +45,9 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
     },
     include: {
       programs: true,
+      users: {
+        select: { id: true, isAdmin: true, banned: true, banReason: true },
+      },
       createdTickets: {
         where: {
           programId: programId,
@@ -713,6 +722,7 @@ export async function isOrg(programId: string) {
       programsOrganizing: true,
     },
   });
+  if (user?.banned) return false;
   return !!(
     user?.isAdmin || user?.programsOrganizing.some((p) => p.id === programId)
   );
@@ -841,7 +851,8 @@ export async function isAdmin() {
   const c = await prisma.user.count({
     where: {
       id: session.user.id,
-      isAdmin: true
+      isAdmin: true,
+      banned: false
     },
   });
   return c > 0;
@@ -886,4 +897,46 @@ export async function getTicketByTs(ts: string) {
       programId: true,
     },
   })
+}
+export async function getAuditLogs(page: number = 1) {
+  await throwIfNoAuth();
+  if (!(await isAdmin())) throw new Error("unauthorized");
+
+  const [total, logs] = await Promise.all([
+    prisma.auditLog.count(),
+    prisma.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * ITEMS_PER_PAGE,
+      take: ITEMS_PER_PAGE,
+    }),
+  ]);
+
+  const actorUserIds = [
+    ...new Set(logs.map((l) => l.actorUserId).filter((id): id is string => !!id)),
+  ];
+  const programIds = [
+    ...new Set(logs.map((l) => l.programId).filter((id): id is string => !!id)),
+  ];
+  const [users, programs] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: actorUserIds } },
+      select: { id: true, name: true },
+    }),
+    prisma.program.findMany({
+      where: { id: { in: programIds } },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const userNames = new Map(users.map((u) => [u.id, u.name]));
+  const programNames = new Map(programs.map((p) => [p.id, p.name]));
+
+  return {
+    total,
+    pageSize: ITEMS_PER_PAGE,
+    logs: logs.map((l) => ({
+      ...l,
+      actorName: l.actorUserId ? (userNames.get(l.actorUserId) ?? null) : null,
+      programName: l.programId ? (programNames.get(l.programId) ?? null) : null,
+    })),
+  };
 }

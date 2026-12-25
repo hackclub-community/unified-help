@@ -2,6 +2,7 @@ import { auth } from "@/app/lib/auth";
 import {
   getAllAssignedAndResolvedTicketsCount,
   getPrograms,
+  isAdmin,
   getSlackUserDetailed,
   getTicketsWithRepliesFromUser,
   getUser,
@@ -84,6 +85,7 @@ export default async function ProfilePage({
       repliesCount={repliesCount}
       repliedTickets={repliedTickets}
       programs={programs}
+      isAdmin={await isAdmin()}
     />
   );
 }
