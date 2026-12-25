@@ -273,6 +273,7 @@ export async function saveHelperChannelId(
   await throwIfNoAuth();
   const org = await isOrg(programId);
   if (!org) throw new Error("unauthorized");
+  if (!(await isAdmin())) throw new Error("unauthorized");
   await prisma.program.update({
     where: {
       id: programId,
@@ -313,6 +314,14 @@ export async function updateInfo(
   }
 
   const admin = await isAdmin();
+
+  if (!admin) {
+    const current = await prisma.program.findUnique({
+      where: { id: programId },
+      select: { channelId: true },
+    });
+    if (current?.channelId !== channelId) throw new Error("unauthorized");
+  }
 
   await prisma.program.update({
     where: {
