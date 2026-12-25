@@ -229,6 +229,7 @@ export default function ProgramSettings({
   }
 
   async function handleSaveHelperChannelId() {
+    if (!isAdmin) return;
     const trimmed = helperChannelId.trim();
     if (trimmed && !/^[CGD][A-Za-z0-9]{8,}$/.test(trimmed)) {
       setHelperChannelError("Enter a valid Slack channel ID");
@@ -288,7 +289,7 @@ export default function ProgramSettings({
       programName,
       autoIndex,
       resolveKeyword,
-      channelId,
+      isAdmin ? channelId : program.channelId,
       allowResolver,
       supportBotId,
       allowReply,
@@ -391,11 +392,16 @@ export default function ProgramSettings({
             <FieldError>{updateInfoErrors.programName}</FieldError>
           )}
         </TextField>
-        <TextField type="text" isInvalid={!!updateInfoErrors.channelId}>
+        <TextField
+          type="text"
+          isInvalid={!!updateInfoErrors.channelId}
+          isDisabled={!isAdmin}
+        >
           <Label htmlFor="channelId">Channel ID</Label>
           <Description>
             Unified Help will use this channel ID to index tickets and for
             ticket links. Be careful when changing this.
+            {!isAdmin && " Only admins can change this."}
           </Description>
           <Input
             id="channelId"
@@ -1090,7 +1096,11 @@ export default function ProgramSettings({
             </Button>
           </TextField>
         )}
-        <TextField type="text" isInvalid={!!helperChannelError}>
+        <TextField
+          type="text"
+          isInvalid={!!helperChannelError}
+          isDisabled={!isAdmin}
+        >
           <Label htmlFor="helperChannelId">Organizer channel ID</Label>
           <Description>
             Anyone in this channel will automatically be added as a helper. Note
@@ -1100,6 +1110,7 @@ export default function ProgramSettings({
           <Description>
             Enter the channel ID of the channel you want to link. Make sure the
             UHSBot is invited into this channel.
+            {!isAdmin && " Only admins can change this."}
           </Description>
           <Input
             id="helperChannelId"
@@ -1111,9 +1122,11 @@ export default function ProgramSettings({
             className="font-mono"
           />
           {helperChannelError && <FieldError>{helperChannelError}</FieldError>}
-          <Button onClick={handleSaveHelperChannelId}>
-            <SaveIcon /> Save changes
-          </Button>
+          {isAdmin && (
+            <Button onClick={handleSaveHelperChannelId}>
+              <SaveIcon /> Save changes
+            </Button>
+          )}
         </TextField>
       </div>
       <div className="flex flex-col gap-2">
