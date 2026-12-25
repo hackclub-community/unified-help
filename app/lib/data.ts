@@ -37,6 +37,18 @@ export async function getSlackUser(id: string) {
     },
   });
 }
+export async function getSlackUserBanStatus(slackUserId: string) {
+  await throwIfNoAuth();
+  if (!(await isAdmin())) return null;
+  const users = await prisma.user.findMany({
+    where: { slackUserId },
+    select: { banned: true, banReason: true },
+  });
+  return {
+    banned: users.some((u) => u.banned),
+    reason: users.find((u) => u.banReason)?.banReason ?? null,
+  };
+}
 export async function getSlackUserDetailed(id: string, programId?: string) {
   await throwIfNoAuth();
   return await prisma.slackUser.findUnique({
@@ -46,7 +58,7 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
     include: {
       programs: true,
       users: {
-        select: { id: true, isAdmin: true, banned: true, banReason: true },
+        select: { id: true, isAdmin: true },
       },
       createdTickets: {
         where: {

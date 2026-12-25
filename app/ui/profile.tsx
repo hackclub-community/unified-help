@@ -56,6 +56,7 @@ export default function ProfileUI({
   repliedTickets,
   programs,
   isAdmin,
+  banStatus,
 }: {
   profile: SlackUserDetailed;
   program?: Program;
@@ -69,6 +70,7 @@ export default function ProfileUI({
   repliedTickets: TicketWithAssigneesAndProgram[];
   programs: Program[];
   isAdmin: boolean;
+  banStatus: { banned: boolean; reason: string | null } | null;
 }) {
   const [selectedKey, setSelectedKey] = useState<Key | null>(
     program ? (program.id as string) : "all",
@@ -88,9 +90,9 @@ export default function ProfileUI({
     router.push(`/profile/${profile.id}/program/${key}`);
   }
 
-  const isBanned = profile.users.some((u) => u.banned);
+  const isBanned = banStatus?.banned ?? false;
   const hasAdminAccount = profile.users.some((u) => u.isAdmin);
-  const banReasonText = profile.users.find((u) => u.banReason)?.banReason;
+  const banReasonText = banStatus?.reason;
 
   async function handleBanToggle(banned: boolean) {
     setBanning(true);

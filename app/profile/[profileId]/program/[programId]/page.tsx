@@ -3,6 +3,7 @@ import {
   getAllAssignedAndResolvedTicketsCount,
   getProgram,
   getPrograms,
+  getSlackUserBanStatus,
   isAdmin,
   getSlackUserDetailed,
   getTicketsWithRepliesFromUser,
@@ -94,6 +95,7 @@ export default async function ProfilePage({
       repliedTickets={repliedTickets}
       programs={programs}
       isAdmin={await isAdmin()}
+      banStatus={await getSlackUserBanStatus(profileId)}
     />
   );
 }

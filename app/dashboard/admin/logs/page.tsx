@@ -1,4 +1,4 @@
-import { Button, Table } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { Metadata } from "next";
 import Link from "next/link";
@@ -7,6 +7,7 @@ import { auth } from "@/app/lib/auth";
 import { getAuditLogs, getUser, isAdmin } from "@/app/lib/data";
 import NotLoggedIn from "@/app/ui/not-logged-in";
 import Unauthorized from "@/app/ui/unauthorized";
+import AuditLogsTable from "@/app/ui/audit-logs-table";
 
 export const metadata: Metadata = {
   title: "Audit logs",
@@ -40,57 +41,7 @@ export default async function AuditLogsPage({
         Program changes and admin actions, newest first. {total} entr
         {total === 1 ? "y" : "ies"} total.
       </p>
-      <Table>
-        <Table.ScrollContainer>
-          <Table.Content aria-label="Audit logs">
-            <Table.Header className="sticky top-0 z-10 bg-surface-secondary">
-              <Table.Column isRowHeader>Time</Table.Column>
-              <Table.Column>Actor</Table.Column>
-              <Table.Column>Action</Table.Column>
-              <Table.Column>Target</Table.Column>
-              <Table.Column>Program</Table.Column>
-              <Table.Column>Details</Table.Column>
-            </Table.Header>
-            <Table.Body
-              renderEmptyState={() => (
-                <span className="text-sm text-muted">No audit logs yet</span>
-              )}
-            >
-              <Table.Collection items={logs}>
-                {(l) => (
-                  <Table.Row key={l.id}>
-                    <Table.Cell>
-                      {new Date(l.createdAt).toLocaleString()}
-                    </Table.Cell>
-                    <Table.Cell>
-                      {l.actorName ?? l.actorSlackId ?? "System"}
-                    </Table.Cell>
-                    <Table.Cell>
-                      <code>{l.action}</code>
-                    </Table.Cell>
-                    <Table.Cell>
-                      {l.targetType}
-                      {l.targetId && (
-                        <span className="text-muted"> {l.targetId}</span>
-                      )}
-                    </Table.Cell>
-                    <Table.Cell>{l.programName ?? l.programId ?? "-"}</Table.Cell>
-                    <Table.Cell>
-                      {l.details ? (
-                        <code className="text-xs whitespace-pre-wrap break-all">
-                          {JSON.stringify(l.details)}
-                        </code>
-                      ) : (
-                        "-"
-                      )}
-                    </Table.Cell>
-                  </Table.Row>
-                )}
-              </Table.Collection>
-            </Table.Body>
-          </Table.Content>
-        </Table.ScrollContainer>
-      </Table>
+      <AuditLogsTable logs={logs} />
       <div className="flex flex-row items-center gap-4">
         {page > 1 ? (
           <Link href={`/dashboard/admin/logs?page=${page - 1}`}>

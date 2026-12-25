@@ -162,7 +162,7 @@ export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
   include: {
     programs: true;
     users: {
-      select: { id: true; isAdmin: true; banned: true; banReason: true };
+      select: { id: true; isAdmin: true };
     };
     createdTickets: {
       include: {
