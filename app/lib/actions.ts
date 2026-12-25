@@ -332,10 +332,6 @@ export async function createProgram(
     throw new Error("unauthenticated");
   }
 
-  if (await isAdmin()) {
-    throw new Error("unauthorized");
-  }
-
   let validatedLogo = "";
   if (logoFile) {
     validatedLogo = await uploadLogoToCdn(logoFile);
@@ -344,6 +340,10 @@ export async function createProgram(
   }
 
   const admin = await isAdmin();
+
+  if (!admin) {
+    throw new Error("unauthorized");
+  }
 
   const program = await prisma.program.create({
     data: {
