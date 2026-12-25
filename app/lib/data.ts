@@ -19,6 +19,17 @@ export async function getUserAuthStatus() {
   if (user?.banned) return { status: "unauthenticated" };
   return { status: "authenticated" };
 }
+export async function isCurrentUserBanned() {
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  if (!session?.user?.id) return false;
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { banned: true },
+  });
+  return !!user?.banned;
+}
 export async function throwIfNoAuth() {
   const authStatus = await getUserAuthStatus();
   if (authStatus.status !== "authenticated") {

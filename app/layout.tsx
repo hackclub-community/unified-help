@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Header from "./ui/header";
+import BannedNotice from "./ui/banned-notice";
+import { isCurrentUserBanned } from "./lib/data";
 import { Toast } from "@heroui/react";
 import { HammerIcon } from "lucide-react";
 
@@ -18,6 +20,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const banned = await isCurrentUserBanned();
   return (
     <html
       lang="en"
@@ -50,8 +53,14 @@ export default async function RootLayout({
               </div>
             </div>
           )}
-          <Header />
-          {children}
+          {banned ? (
+            <BannedNotice />
+          ) : (
+            <>
+              <Header />
+              {children}
+            </>
+          )}
         </div>
       </body>
     </html>

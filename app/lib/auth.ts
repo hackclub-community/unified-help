@@ -3,6 +3,7 @@
 // The HCA integration is not the point of this project, so I don't think this is complete slop.
 
 import { betterAuth, type User } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
 import { prisma } from "./prisma";
@@ -39,13 +40,18 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
-        // Banned users can't start a new session, so signing in fails.
+        // Banned users can't start a new session. The code is forwarded to the
+        // sign-in error redirect so the banned notice can be shown.
         before: async (session) => {
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
             select: { banned: true },
           });
-          if (user?.banned) return false;
+          if (user?.banned)
+            throw new APIError("FORBIDDEN", {
+              code: "USER_BANNED",
+              message: "This account has been banned from Unified Help.",
+            });
         },
       },
     },

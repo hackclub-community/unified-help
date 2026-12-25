@@ -15,6 +15,7 @@ export default function SignInButton({
     await authClient.signIn.social({
       provider: "hackclub",
       callbackURL: "/dashboard",
+      errorCallbackURL: "/banned",
     });
   }
   return (
