@@ -95,6 +95,7 @@ async function uploadLogoToCdn(file: File): Promise<string> {
 
 export async function uploadProgramLogo(formData: FormData) {
   await throwIfNoAuth();
+  if (!(await canCreateManagedProgram())) throw new Error("unauthorized");
 
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
@@ -114,6 +115,24 @@ export async function uploadProgramLogo(formData: FormData) {
 
 export async function lookupSlackUser(slackId: string) {
   await throwIfNoAuth();
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  if (!session || !session.user || !session.user.id) {
+    throw new Error("unauthenticated");
+  }
+  const isOrganizer =
+    (await isAdmin()) ||
+    (await prisma.program.count({
+      where: {
+        usersOrganizing: {
+          some: {
+            id: session.user.id,
+          },
+        },
+      },
+    })) > 0;
+  if (!isOrganizer) throw new Error("unauthorized");
   return await createUser(slackId);
 }
 
@@ -152,6 +171,8 @@ export async function startBacklog(
 
 export async function stopBacklog(programId: string) {
   await throwIfNoAuth();
+  const org = await isOrg(programId);
+  if (!org) throw new Error("unauthorized");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -332,17 +353,17 @@ export async function createProgram(
     throw new Error("unauthenticated");
   }
 
+  const admin = await isAdmin();
+
+  if (!admin) {
+    throw new Error("unauthorized");
+  }
+
   let validatedLogo = "";
   if (logoFile) {
     validatedLogo = await uploadLogoToCdn(logoFile);
   } else if (imageLink) {
     validatedLogo = validateProgramLogo(imageLink);
-  }
-
-  const admin = await isAdmin();
-
-  if (!admin) {
-    throw new Error("unauthorized");
   }
 
   const program = await prisma.program.create({
@@ -588,6 +609,12 @@ export async function deleteTag(id: string, programId: string) {
   const org = await isOrg(programId);
   if (!org) throw new Error("unauthorized");
 
+  const tag = await prisma.tag.findUnique({
+    where: { id: id },
+    select: { programId: true },
+  });
+  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
+
   await prisma.tag.delete({
     where: {
       id: id,
@@ -609,6 +636,11 @@ export async function connectTag(
   });
   if (!ticket || ticket.programId !== programId)
     throw new Error("unauthorized");
+  const tag = await prisma.tag.findUnique({
+    where: { id: tagId },
+    select: { programId: true },
+  });
+  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
   const t = await prisma.ticket.update({
     where: {
       id: ticketId,
@@ -637,6 +669,11 @@ export async function disconnectTag(
   });
   if (!ticket || ticket.programId !== programId)
     throw new Error("unauthorized");
+  const tag = await prisma.tag.findUnique({
+    where: { id: tagId },
+    select: { programId: true },
+  });
+  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
   const t = await prisma.ticket.update({
     where: {
       id: ticketId,
@@ -1088,6 +1125,14 @@ export async function resolveTicketWithMacro(
   programId: string,
 ) {
   await throwIfNoAuth();
+  const helper = await isHelper(programId);
+  if (!helper) throw new Error("unauthorized");
+  const ticket = await prisma.ticket.findUnique({
+    where: { id: ticketId },
+    select: { programId: true },
+  });
+  if (!ticket || ticket.programId !== programId)
+    throw new Error("unauthorized");
 
   await fetch(buildScraperUrl(["api", "ticket", ticketId, "resolve-with-macro"]), {
     method: "POST",

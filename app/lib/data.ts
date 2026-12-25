@@ -3,7 +3,6 @@ import { headers } from "next/headers";
 import { auth } from "./auth";
 import { prisma } from "./prisma";
 import { AnswerActivity } from "./types";
-import { BsTicketDetailed } from "react-icons/bs";
 import { buildScraperUrl } from "./scraper";
 
 export async function getUserAuthStatus() {
@@ -357,7 +356,16 @@ export async function getUser(id: string) {
     where: {
       id: id,
     },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      emailVerified: true,
+      image: true,
+      createdAt: true,
+      updatedAt: true,
+      isAdmin: true,
+      slackId: true,
+      slackUserId: true,
       slackUser: {
         include: {
           programs: {
@@ -477,7 +485,7 @@ export async function getProgramStatistics(
         status: 1,
         assignees: {
           some: {
-            id: session.user.slackUserId as string,
+            id: session.user.slackId,
           },
         },
         dateCreated: {
@@ -530,21 +538,18 @@ export async function getProgramStatistics(
   };
 }
 export async function getBacklogStatus(programId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-  if (!session || !session.user || !session.user.id)
-    throw new Error("unauthenticated");
+  await throwIfNoAuth();
+  const org = await isOrg(programId);
+  if (!org) throw new Error("unauthorized");
   const resp = await fetch(buildScraperUrl(["api", "backlog", programId, "status"]), {
     headers: {
       "x-api-key": process.env["SCRAPER_API_KEY"]!,
     },
   });
-  const respJson = await resp.json();
   if (!resp.ok) {
     throw new Error("Error fetching backlog status from backlogger");
   }
-  return await respJson;
+  return await resp.json();
 }
 
 export async function getResolvedTicketsCount(
@@ -708,7 +713,7 @@ export async function isOrg(programId: string) {
       programsOrganizing: true,
     },
   });
-  return (
+  return !!(
     user?.isAdmin || user?.programsOrganizing.some((p) => p.id === programId)
   );
 }
@@ -875,6 +880,10 @@ export async function getTicketByTs(ts: string) {
   return await prisma.ticket.findFirst({
     where: {
       messageId: ts
-    }
+    },
+    select: {
+      id: true,
+      programId: true,
+    },
   })
 }
