@@ -334,6 +334,9 @@ export async function createProgram(
   if (!session || !session.user || !session.user.id) {
     throw new Error("unauthenticated");
   }
+  if (await isAdmin()) {
+    throw new Error("unauthorized");
+  }
 
   let validatedLogo = "";
   if (logoFile) {
