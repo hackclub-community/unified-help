@@ -456,15 +456,23 @@ export async function getProgram(id: string) {
       assignedUsers: {
         include: {
           users: {
-            include: {
+            select: {
+              id: true,
+              name: true,
+              image: true,
+              slackUserId: true,
               programsOrganizing: true,
             },
           },
         },
       },
-      usersOrganizing: true,
+      usersOrganizing: {
+        select: { id: true, name: true, image: true, slackUserId: true },
+      },
       tags: true,
-      poc: true,
+      poc: {
+        select: { id: true, name: true, image: true, slackUserId: true },
+      },
     },
   });
 }
