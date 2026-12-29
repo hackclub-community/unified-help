@@ -30,10 +30,12 @@ export const auth = betterAuth({
       slackId: {
         type: "string",
         required: false,
+        input: false
       },
       slackUserId: {
         type: "string",
         required: false,
+        input: false
       },
     },
   },

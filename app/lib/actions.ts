@@ -5,7 +5,9 @@ import { auth } from "./auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "./prisma";
 import {
+  assertPublicChannel,
   createUser,
+  isPublicChannel,
   isParentMessageDeleted,
   notifyAdmins,
   postMessageAsResolver,
@@ -165,6 +167,17 @@ export async function startBacklog(
   if (!session || !session.user || !session.user.id) {
     throw new Error("unauthenticated");
   }
+  const program = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { name: true, channelId: true },
+  });
+  if (!program) throw new Error("Program not found");
+  if (!(await isPublicChannel(program.channelId))) {
+    return {
+      error:
+        "This program's channel is private, so it can't be backlogged. Change the channel ID to a public channel in Info first.",
+    };
+  }
   const resp = await fetch(buildScraperUrl(["api", "backlog", programId, "start"]), {
     method: "POST",
     body: JSON.stringify({
@@ -181,12 +194,8 @@ export async function startBacklog(
   if (!resp.ok) {
     throw new Error("Could not start backlog job");
   }
-  const program = await prisma.program.findUnique({
-    where: { id: programId },
-    select: { name: true },
-  });
   await notifyAdmins(
-    `A backlog job was started for ${program?.name ?? programId} by <@${session.user.slackId}> (${backlogFrom ?? "beginning"} to ${backlogTo ?? "now"}).`,
+    `A backlog job was started for ${program.name} by <@${session.user.slackId}> (${backlogFrom ?? "beginning"} to ${backlogTo ?? "now"}).`,
   );
   await auditAction({
     action: "program.backlog.start",
@@ -389,13 +398,6 @@ export async function updateInfo(
   const org = await isOrg(programId);
   if (!org) throw new Error("unauthorized");
 
-  let validatedLogo = "";
-  if (logoFile) {
-    validatedLogo = await uploadLogoToCdn(logoFile);
-  } else if (imageLink) {
-    validatedLogo = validateProgramLogo(imageLink);
-  }
-
   const admin = await isAdmin();
 
   const current = await prisma.program.findUnique({
@@ -418,6 +420,22 @@ export async function updateInfo(
   });
   if (!admin && current?.channelId !== channelId)
     throw new Error("unauthorized");
+  if (
+    current?.channelId !== channelId &&
+    !(await isPublicChannel(channelId))
+  ) {
+    return {
+      channelIdError:
+        "This needs to be a public Slack channel. Private channels can't be used for help tickets.",
+    };
+  }
+
+  let validatedLogo = "";
+  if (logoFile) {
+    validatedLogo = await uploadLogoToCdn(logoFile);
+  } else if (imageLink) {
+    validatedLogo = validateProgramLogo(imageLink);
+  }
 
   await prisma.program.update({
     where: {
@@ -481,7 +499,7 @@ export async function updateInfo(
     );
   }
   revalidatePath(`/programs/${programId}/settings`);
-  return validatedLogo;
+  return { logo: validatedLogo };
 }
 export async function createProgram(
   name: string,
@@ -505,6 +523,7 @@ export async function createProgram(
   if (!admin) {
     throw new Error("unauthorized");
   }
+  await assertPublicChannel(channelId);
 
   let validatedLogo = "";
   if (logoFile) {
@@ -572,6 +591,12 @@ export async function createManagedProgram(
   });
   if (!session || !session.user || !session.user.id) {
     throw new Error("unauthenticated");
+  }
+  if (!(await isPublicChannel(helpChannelId))) {
+    return {
+      helpChannelIdError:
+        "This needs to be a public Slack channel. Private channels can't be used for help tickets.",
+    };
   }
 
   let validatedLogo = "";
@@ -1548,6 +1573,12 @@ export async function deleteProgram(programId: string) {
       id: programId,
     },
   });
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  await notifyAdmins(
+    `${deletedProgram?.name ?? programId} was deleted on Unified Help by <@${session?.user?.slackId}>, along with all of its tickets.`,
+  );
   await auditAction({
     action: "program.delete",
     targetType: "program",

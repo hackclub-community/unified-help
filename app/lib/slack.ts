@@ -6,6 +6,23 @@ import { StringNullableWithAggregatesFilter } from "@/generated/prisma/commonInp
 
 const web = new WebClient(process.env["SLACK_BOT_TOKEN"]);
 
+export async function isPublicChannel(channelId: string): Promise<boolean> {
+  try {
+    const result = await web.conversations.info({ channel: channelId });
+    return result.channel?.is_private === false;
+  } catch {
+    return false;
+  }
+}
+
+export async function assertPublicChannel(channelId: string) {
+  if (!(await isPublicChannel(channelId))) {
+    throw new Error(
+      "Ticket channels must be public Slack channels. Private channels can't be used.",
+    );
+  }
+}
+
 export async function createUser(id: string) {
   let dbUser;
   dbUser = await prisma.slackUser.findUnique({

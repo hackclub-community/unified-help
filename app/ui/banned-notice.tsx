@@ -17,8 +17,7 @@ export default function BannedNotice() {
         <BanIcon className="text-red-500" />
         <p className="font-bold text-2xl">Your account has been banned</p>
         <p className="max-w-96">
-          You can no longer use Unified Help. If you think this is a mistake,
-          contact Unified Help support.
+          Due to abuse from your account, you can no longer use Unified Help.
         </p>
         <Button variant="secondary" onClick={handleSignOut}>
           <LogOutIcon />

@@ -284,7 +284,7 @@ export default function ProgramSettings({
       return;
     }
 
-    const savedLogo = await updateInfo(
+    const result = await updateInfo(
       program.id,
       programName,
       autoIndex,
@@ -301,8 +301,15 @@ export default function ProgramSettings({
       claimed,
       nPlus
     );
+    if ("channelIdError" in result) {
+      setUpdateInfoErrors((prev) => ({
+        ...prev,
+        channelId: result.channelIdError,
+      }));
+      return;
+    }
     setImageFile(null);
-    setImageLink(savedLogo);
+    setImageLink(result.logo);
     toast("Updated info", {
       indicator: <CheckIcon />,
       variant: "success",
@@ -1209,11 +1216,18 @@ function StartButton({
   const [startDate, setStartDate] = useState<DateValue | null>(null);
   const [endDate, setEndDate] = useState<DateValue | null>(null);
   async function handleBacklog() {
-    await startBacklog(
+    const result = await startBacklog(
       programId,
       String(startDate?.toDate(getLocalTimeZone()).getTime()),
       String(endDate?.toDate(getLocalTimeZone()).getTime()),
     );
+    if (result?.error) {
+      toast(result.error, {
+        indicator: <TriangleAlertIcon />,
+        variant: "danger",
+      });
+      return;
+    }
     mutate();
     toast("Backlog job started", {
       indicator: <CheckIcon />,

@@ -107,7 +107,7 @@ export default function AddProgramUI({
   const [errors, setErrors] = useState<FormErrors>({});
   const [creating, setCreating] = useState(false);
 
-  function handleAddProgram() {
+  async function handleAddProgram() {
     const nextErrors = validateForm(
       {
         programName,
@@ -126,7 +126,7 @@ export default function AddProgramUI({
       return;
     }
     setCreating(true);
-    createManagedProgram(
+    const result = await createManagedProgram(
       programName,
       helpChannelId,
       orgChannelId,
@@ -136,6 +136,13 @@ export default function AddProgramUI({
       resolveMessage,
       supportBotName,
     );
+    if (result?.helpChannelIdError) {
+      setErrors((prev) => ({
+        ...prev,
+        helpChannelId: result.helpChannelIdError,
+      }));
+      setCreating(false);
+    }
   }
 
   return (
