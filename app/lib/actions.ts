@@ -19,6 +19,7 @@ import { canCreateManagedProgram, isAdmin, isHelper, isOrg } from "./data";
 import { throwIfNoAuth } from "./data";
 import { buildScraperUrl } from "./scraper";
 import { diffFields, writeAuditLog, type AuditEntry } from "./audit";
+import { denyAccess, watchDestructiveActivity } from "./security";
 import { MAX_MESSAGE_LENGTH } from "./limits";
 
 async function auditAction(entry: AuditEntry) {
@@ -113,7 +114,7 @@ async function uploadLogoToCdn(file: File): Promise<string> {
 
 export async function uploadProgramLogo(formData: FormData) {
   await throwIfNoAuth();
-  if (!(await canCreateManagedProgram())) throw new Error("unauthorized");
+  if (!(await canCreateManagedProgram())) throw await denyAccess("uploadProgramLogo", "not_permitted");
 
   const file = formData.get("file");
   if (!file || !(file instanceof File)) {
@@ -150,7 +151,7 @@ export async function lookupSlackUser(slackId: string) {
         },
       },
     })) > 0;
-  if (!isOrganizer) throw new Error("unauthorized");
+  if (!isOrganizer) throw await denyAccess("lookupSlackUser", "not_permitted");
   return await createUser(slackId);
 }
 
@@ -161,7 +162,7 @@ export async function startBacklog(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("startBacklog", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -211,7 +212,7 @@ export async function startBacklog(
 export async function stopBacklog(programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("stopBacklog", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -248,7 +249,7 @@ export async function addAsHelper(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("addAsHelper", "not_permitted");
   await createUser(slackId);
   await prisma.slackUser.update({
     where: {
@@ -276,7 +277,7 @@ export async function addAsHelper(
 export async function removeHelper(slackId: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("removeHelper", "not_permitted");
   const program = await prisma.program.findUnique({
     where: {
       id: programId,
@@ -311,7 +312,7 @@ export async function removeHelper(slackId: string, programId: string) {
 export async function saveUserGroup(groupId: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("saveUserGroup", "not_permitted");
   const current = await prisma.program.findUnique({
     where: { id: programId },
     select: { userGroup: true },
@@ -351,8 +352,8 @@ export async function saveHelperChannelId(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
-  if (!(await isAdmin())) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("saveHelperChannelId", "not_permitted");
+  if (!(await isAdmin())) throw await denyAccess("saveHelperChannelId", "not_admin");
   const current = await prisma.program.findUnique({
     where: { id: programId },
     select: { name: true, helperChannelId: true },
@@ -397,7 +398,7 @@ export async function updateInfo(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("updateInfo", "not_permitted");
 
   const admin = await isAdmin();
 
@@ -420,7 +421,7 @@ export async function updateInfo(
     },
   });
   if (!admin && current?.channelId !== channelId)
-    throw new Error("unauthorized");
+    throw await denyAccess("updateInfo", "not_admin");
   if (
     current?.channelId !== channelId &&
     !(await isPublicChannel(channelId))
@@ -490,6 +491,12 @@ export async function updateInfo(
         },
       );
     }
+    const adminFieldsChanged = ["claimed", "nPlus"].filter((k) => k in changes);
+    if (adminFieldsChanged.length > 0) {
+      await notifyAdmins(
+        `${name} had ${adminFieldsChanged.join(" and ")} changed on Unified Help by <@${session?.user?.slackId}>.`,
+      );
+    }
   }
   if (current && current.channelId !== channelId) {
     const session = await auth.api.getSession({
@@ -522,7 +529,7 @@ export async function createProgram(
   const admin = await isAdmin();
 
   if (!admin) {
-    throw new Error("unauthorized");
+    throw await denyAccess("createProgram", "not_admin");
   }
   await assertPublicChannel(channelId);
 
@@ -586,7 +593,7 @@ export async function createManagedProgram(
   supportBotName: string,
 ) {
   await throwIfNoAuth();
-  if (!(await canCreateManagedProgram())) throw new Error("unauthorized");
+  if (!(await canCreateManagedProgram())) throw await denyAccess("createManagedProgram", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -663,7 +670,7 @@ export async function indexUsersFromUserGroup(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("indexUsersFromUserGroup", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -701,7 +708,7 @@ export async function indexUsersFromChannel(
 ) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("indexUsersFromChannel", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
@@ -736,7 +743,7 @@ export async function indexUsersFromChannel(
 export async function promoteHelper(userId: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("promoteHelper", "not_permitted");
   await prisma.program.update({
     where: {
       id: programId,
@@ -760,7 +767,7 @@ export async function promoteHelper(userId: string, programId: string) {
 export async function demoteHelper(userId: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("demoteHelper", "not_permitted");
 
   const program = await prisma.program.findUnique({
     where: {
@@ -796,7 +803,7 @@ export async function demoteHelper(userId: string, programId: string) {
 export async function reassignPoc(userId: string, programId: string) {
   await throwIfNoAuth();
   const admin = await isAdmin();
-  if (!admin) throw new Error("unauthorized");
+  if (!admin) throw await denyAccess("reassignPoc", "not_admin");
 
   const program = await prisma.program.findUnique({
     where: {
@@ -843,7 +850,7 @@ export async function reassignPoc(userId: string, programId: string) {
 export async function createTag(name: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("createTag", "not_permitted");
 
   const tag = await prisma.tag.create({
     data: {
@@ -863,13 +870,13 @@ export async function createTag(name: string, programId: string) {
 export async function deleteTag(id: string, programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("deleteTag", "not_permitted");
 
   const tag = await prisma.tag.findUnique({
     where: { id: id },
     select: { programId: true, name: true },
   });
-  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
+  if (!tag || tag.programId !== programId) throw await denyAccess("deleteTag", "resource_mismatch");
 
   await prisma.tag.delete({
     where: {
@@ -892,18 +899,18 @@ export async function connectTag(
 ) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("connectTag", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("connectTag", "resource_mismatch");
   const tag = await prisma.tag.findUnique({
     where: { id: tagId },
     select: { programId: true },
   });
-  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
+  if (!tag || tag.programId !== programId) throw await denyAccess("connectTag", "resource_mismatch");
   const t = await prisma.ticket.update({
     where: {
       id: ticketId,
@@ -925,18 +932,18 @@ export async function disconnectTag(
 ) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("disconnectTag", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("disconnectTag", "resource_mismatch");
   const tag = await prisma.tag.findUnique({
     where: { id: tagId },
     select: { programId: true },
   });
-  if (!tag || tag.programId !== programId) throw new Error("unauthorized");
+  if (!tag || tag.programId !== programId) throw await denyAccess("disconnectTag", "resource_mismatch");
   const t = await prisma.ticket.update({
     where: {
       id: ticketId,
@@ -958,14 +965,14 @@ export async function assignTicketToHelper(
 ) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("assignTicketToHelper", "not_permitted");
 
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     include: { program: true, assignees: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("assignTicketToHelper", "resource_mismatch");
   if (!ticket.program.managed)
     throw new Error("This program is not a managed program");
 
@@ -1025,14 +1032,14 @@ export async function unassignTicketUser(
 ) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("unassignTicketUser", "not_permitted");
 
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     include: { assignees: true, program: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("unassignTicketUser", "resource_mismatch");
   if (!ticket.program.managed)
     throw new Error("This program is not a managed program");
   if (!ticket.assignees.some((a) => a.id === userId))
@@ -1060,13 +1067,13 @@ export async function reindexTicket(ticketId: string, programId: string) {
   // this was ai generated as this is an admin-only feature
   await throwIfNoAuth();
   const admin = await isAdmin();
-  if (!admin) throw new Error("unauthorized");
+  if (!admin) throw await denyAccess("reindexTicket", "not_admin");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("reindexTicket", "resource_mismatch");
 
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -1107,13 +1114,13 @@ export async function reindexTicket(ticketId: string, programId: string) {
 export async function indexThread(ticketId: string, programId: string) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("indexThread", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("indexThread", "resource_mismatch");
 
   let resp: Response;
   try {
@@ -1151,7 +1158,7 @@ export async function replyToTicket(
 
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("replyToTicket", "not_permitted");
 
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -1175,7 +1182,7 @@ export async function replyToTicket(
   });
 
   if (!ticket) throw new Error("No ticket");
-  if (ticket.programId !== programId) throw new Error("unauthorized");
+  if (ticket.programId !== programId) throw await denyAccess("replyToTicket", "resource_mismatch");
   if (!ticket.program.allowReply)
     throw new Error("Program has disabled replying");
 
@@ -1322,7 +1329,7 @@ export async function resolveTicket(ticketId: string) {
     throw new Error("Program does not allow resolving through Unified Help");
 
   const helper = await isHelper(ticket.programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("resolveTicket", "not_permitted");
 
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -1397,13 +1404,13 @@ export async function resolveTicketWithMacro(
 ) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("resolveTicketWithMacro", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("resolveTicketWithMacro", "resource_mismatch");
 
   await fetch(buildScraperUrl(["api", "ticket", ticketId, "resolve-with-macro"]), {
     method: "POST",
@@ -1440,7 +1447,7 @@ export async function reopenTicket(ticketId: string) {
     throw new Error("Program does not allow resolving through Unified Help");
 
   const helper = await isHelper(ticket.programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("reopenTicket", "not_permitted");
 
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -1515,13 +1522,13 @@ export async function postINote(
     throw new Error(`Note is too long (max ${MAX_MESSAGE_LENGTH} characters)`);
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("postINote", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("postINote", "resource_mismatch");
 
   const session = await auth.api.getSession({
     headers: await headers(),
@@ -1541,7 +1548,7 @@ export async function postINote(
 export async function deleteProgram(programId: string) {
   await throwIfNoAuth();
   const admin = await isAdmin();
-  if (!admin) throw new Error("Unauthorized");
+  if (!admin) throw await denyAccess("deleteProgram", "not_admin", "Unauthorized");
   const deletedProgram = await prisma.program.findUnique({
     where: { id: programId },
     select: { name: true },
@@ -1591,13 +1598,14 @@ export async function deleteProgram(programId: string) {
     programId,
     details: { name: deletedProgram?.name ?? null },
   });
+  await watchDestructiveActivity();
   revalidatePath("/dashboard");
   redirect("/dashboard");
 }
 export async function deleteTicket(ticketId: string) {
   await throwIfNoAuth();
   const admin = await isAdmin();
-  if (!admin) throw new Error("Unauthorized");
+  if (!admin) throw await denyAccess("deleteTicket", "not_admin", "Unauthorized");
 
   await prisma.iNote.deleteMany({
     where: {
@@ -1616,12 +1624,19 @@ export async function deleteTicket(ticketId: string) {
       id: ticketId,
     },
   });
+  const session = await auth.api.getSession({
+    headers: await headers(),
+  });
+  await notifyAdmins(
+    `Ticket ${ticketId} in program ${ticket.programId} was deleted on Unified Help by <@${session?.user?.slackId}>.`,
+  );
   await auditAction({
     action: "ticket.delete",
     targetType: "ticket",
     targetId: ticketId,
     programId: ticket.programId,
   });
+  await watchDestructiveActivity();
   redirect(`/programs/${ticket.programId}`);
 }
 export async function setSlackUserBanned(
@@ -1630,7 +1645,7 @@ export async function setSlackUserBanned(
   reason?: string,
 ) {
   await throwIfNoAuth();
-  if (!(await isAdmin())) throw new Error("unauthorized");
+  if (!(await isAdmin())) throw await denyAccess("setSlackUserBanned", "not_admin");
 
   const linkedUsers = await prisma.user.findMany({
     where: { slackUserId },
@@ -1673,5 +1688,6 @@ export async function setSlackUserBanned(
       userIds: linkedUsers.map((u) => u.id),
     },
   });
+  if (banned) await watchDestructiveActivity();
   revalidatePath(`/profile/${slackUserId}`, "layout");
 }

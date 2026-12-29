@@ -4,6 +4,7 @@ import {
   isAdmin,
   isOrg,
 } from "@/app/lib/data";
+import { logUnauthorizedPageAccess } from "@/app/lib/security";
 import ProgramSettings from "@/app/ui/program-settings";
 import Unauthorized from "@/app/ui/unauthorized";
 import { notFound } from "next/navigation";
@@ -16,7 +17,10 @@ export default async function SettingsPage({
   const { programId } = await params;
 
   const org = await isOrg(programId);
-  if (!org) return <Unauthorized />;
+  if (!org) {
+    await logUnauthorizedPageAccess(`/programs/${programId}/settings`);
+    return <Unauthorized />;
+  }
 
   const program = await getProgram(programId);
 

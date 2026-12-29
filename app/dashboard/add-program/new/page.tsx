@@ -4,6 +4,7 @@ import {
   getAllProgramChannelIds,
   getUser,
 } from "@/app/lib/data";
+import { logUnauthorizedPageAccess } from "@/app/lib/security";
 import AddProgramUI from "@/app/ui/add-new";
 import NotLoggedIn from "@/app/ui/not-logged-in";
 import Unauthorized from "@/app/ui/unauthorized";
@@ -16,8 +17,14 @@ export default async function AddProgram() {
   });
   let user;
   if (session?.user.id) user = await getUser(session?.user.id);
-  if (!user) return <NotLoggedIn />;
-  if (!(await canCreateManagedProgram())) return <Unauthorized />;
+  if (!user) {
+    await logUnauthorizedPageAccess("/dashboard/add-program/new");
+    return <NotLoggedIn />;
+  }
+  if (!(await canCreateManagedProgram())) {
+    await logUnauthorizedPageAccess("/dashboard/add-program/new");
+    return <Unauthorized />;
+  }
 
   const existingChannelIds = await getAllProgramChannelIds();
 

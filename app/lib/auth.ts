@@ -6,9 +6,11 @@ import { betterAuth, type User } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
+import { after } from "next/server";
 import { prisma } from "./prisma";
 import { createUser } from "./slack";
 import { writeAuditLog } from "./audit";
+import { recordSuspiciousActivity } from "./suspicious";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
@@ -46,11 +48,22 @@ export const auth = betterAuth({
       const body = ctx.body as Record<string, unknown> | undefined;
       const query = ctx.query as Record<string, unknown> | undefined;
       const fields = ["slackId", "slackUserId"];
-      if (
-        fields.some(
-          (f) => (body && f in body) || (query && f in query),
-        )
-      ) {
+      const tampered = fields.filter(
+        (f) => (body && f in body) || (query && f in query),
+      );
+      if (tampered.length > 0) {
+        after(() =>
+          recordSuspiciousActivity(
+            { userId: null, slackId: null },
+            {
+              action: "security.auth_field_tamper",
+              targetType: "auth_request",
+              targetId: ctx.path,
+              details: { path: ctx.path, fields: tampered },
+            },
+            `an auth request to ${ctx.path} tried to set protected fields (${tampered.join(", ")})`,
+          ),
+        );
         throw new APIError("BAD_REQUEST", {
           message: "slackId is not allowed to be set",
         });
@@ -71,16 +84,68 @@ export const auth = betterAuth({
       create: {
         // Banned users can't start a new session. The code is forwarded to the
         // sign-in error redirect so the banned notice can be shown.
+        // IP addresses are not stored: the session row's ipAddress is blanked here.
         before: async (session) => {
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
-            select: { banned: true },
+            select: { banned: true, name: true, slackId: true },
           });
-          if (user?.banned)
+          if (user?.banned) {
+            after(() =>
+              recordSuspiciousActivity(
+                {
+                  userId: session.userId,
+                  slackId: user.slackId,
+                  name: user.name,
+                },
+                {
+                  action: "access.banned_signin",
+                  targetType: "user",
+                  targetId: session.userId,
+                },
+                "a banned account tried to sign in",
+              ),
+            );
             throw new APIError("FORBIDDEN", {
               code: "USER_BANNED",
               message: "This account has been banned from Unified Help.",
             });
+          }
+          return { data: { ipAddress: null } };
+        },
+        after: async (session) => {
+          if (!session.userAgent) return;
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { isAdmin: true, name: true, slackId: true },
+          });
+          if (!user?.isAdmin) return;
+          const previous = await prisma.session.findMany({
+            where: { userId: session.userId, id: { not: session.id } },
+            distinct: ["userAgent"],
+            select: { userAgent: true },
+          });
+          if (
+            previous.length === 0 ||
+            previous.some((s) => s.userAgent === session.userAgent)
+          )
+            return;
+          after(() =>
+            recordSuspiciousActivity(
+              {
+                userId: session.userId,
+                slackId: user.slackId,
+                name: user.name,
+              },
+              {
+                action: "access.new_device_admin_signin",
+                targetType: "user",
+                targetId: session.userId,
+                details: { userAgent: session.userAgent },
+              },
+              "an admin signed in from a browser they haven't used on their account before",
+            ),
+          );
         },
       },
     },

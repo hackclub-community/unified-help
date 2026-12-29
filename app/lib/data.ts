@@ -1,6 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { auth } from "./auth";
+import { denyAccess } from "./security";
 import { prisma } from "./prisma";
 import { AnswerActivity } from "./types";
 import { buildScraperUrl } from "./scraper";
@@ -580,7 +581,7 @@ export async function getProgramStatistics(
 export async function getBacklogStatus(programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
-  if (!org) throw new Error("unauthorized");
+  if (!org) throw await denyAccess("getBacklogStatus", "not_permitted");
   const resp = await fetch(buildScraperUrl(["api", "backlog", programId, "status"]), {
     headers: {
       "x-api-key": process.env["SCRAPER_API_KEY"]!,
@@ -856,13 +857,13 @@ export async function isHelper(programId: string) {
 export async function getINotes(ticketId: string, programId: string) {
   await throwIfNoAuth();
   const helper = await isHelper(programId);
-  if (!helper) throw new Error("unauthorized");
+  if (!helper) throw await denyAccess("getINotes", "not_permitted");
   const ticket = await prisma.ticket.findUnique({
     where: { id: ticketId },
     select: { programId: true },
   });
   if (!ticket || ticket.programId !== programId)
-    throw new Error("unauthorized");
+    throw await denyAccess("getINotes", "resource_mismatch");
   
   return await prisma.iNote.findMany({
     where: {
@@ -932,7 +933,7 @@ export async function getTicketByTs(ts: string) {
 }
 export async function getAuditLogs(page: number = 1) {
   await throwIfNoAuth();
-  if (!(await isAdmin())) throw new Error("unauthorized");
+  if (!(await isAdmin())) throw await denyAccess("getAuditLogs", "not_admin");
 
   const [total, logs] = await Promise.all([
     prisma.auditLog.count(),

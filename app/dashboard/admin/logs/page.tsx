@@ -5,6 +5,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { auth } from "@/app/lib/auth";
 import { getAuditLogs, getUser, isAdmin } from "@/app/lib/data";
+import { logUnauthorizedPageAccess } from "@/app/lib/security";
 import NotLoggedIn from "@/app/ui/not-logged-in";
 import Unauthorized from "@/app/ui/unauthorized";
 import AuditLogsTable from "@/app/ui/audit-logs-table";
@@ -24,8 +25,14 @@ export default async function AuditLogsPage({
   });
   let user;
   if (session?.user.id) user = await getUser(session?.user.id);
-  if (!user) return <NotLoggedIn />;
-  if (!(await isAdmin())) return <Unauthorized />;
+  if (!user) {
+    await logUnauthorizedPageAccess("/dashboard/admin/logs");
+    return <NotLoggedIn />;
+  }
+  if (!(await isAdmin())) {
+    await logUnauthorizedPageAccess("/dashboard/admin/logs");
+    return <Unauthorized />;
+  }
 
   const { page: pageParam } = await searchParams;
   const requestedPage = Math.max(1, Number(pageParam) || 1);
