@@ -1,4 +1,5 @@
 import { getHangTime, getUserAuthStatus } from "@/app/lib/data";
+import { parseActivityRange } from "@/app/lib/activity-range";
 import { jsonResponse } from "@/app/lib/tools";
 
 import { type NextRequest } from "next/server";
@@ -14,21 +15,15 @@ export async function GET(
   }
 
   const params = req.nextUrl.searchParams;
-  const oldest = params.get("oldest");
-  const newest = params.get("newest");
-
-  let oldestDate;
-  if (oldest) {
-    oldestDate = new Date(Number(oldest));
-  } else {
-    oldestDate = new Date("2000-01-01T00:00:00Z");
+  const range = parseActivityRange(params.get("oldest"), params.get("newest"));
+  if (!range.ok) {
+    return jsonResponse(
+      { status: "Bad Request", message: range.error },
+      { status: 400 },
+    );
   }
-  let newestDate;
-  if (newest) {
-    newestDate = new Date(Number(newest));
-  } else {
-    newestDate = new Date();
-  }
+  const oldestDate = range.oldest;
+  const newestDate = range.newest;
   const hangTime = await getHangTime(programId, oldestDate, newestDate);
   return jsonResponse(hangTime);
 }

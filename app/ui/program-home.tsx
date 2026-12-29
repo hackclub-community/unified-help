@@ -12,7 +12,8 @@ import {
 import AnswerBarChart from "./answer-bar-chart";
 import AnswerLineChart from "./answer-line-chart";
 import useSWR from "swr";
-import { fetcher } from "../lib/swr";
+import { fetcher, FetchError } from "../lib/swr";
+import { MAX_ACTIVITY_SPAN_DAYS } from "../lib/activity-range";
 import { useParams } from "next/navigation";
 import {
   Alert,
@@ -37,6 +38,7 @@ import {
   UserCheckIcon,
 } from "lucide-react";
 import { useState } from "react";
+import { useDebounce } from "use-debounce";
 import { getLocalTimeZone, today } from "@internationalized/date";
 import Image from "next/image";
 import Link from "next/link";
@@ -76,8 +78,9 @@ export default function ProgramUI() {
     start: today(getLocalTimeZone()).subtract({ days: 1 }),
     end: today(getLocalTimeZone()),
   });
-  const startDate = dateRange?.start ?? null;
-  const endDate = dateRange?.end ?? null;
+  const [debouncedDateRange] = useDebounce(dateRange, 500);
+  const startDate = debouncedDateRange?.start ?? null;
+  const endDate = debouncedDateRange?.end ?? null;
 
   // Claude helped fix a bug in the following fStartDate and fEndDate lines
   // Start at midnight of the selected start day, end at the last millisecond of
@@ -133,6 +136,16 @@ export default function ProgramUI() {
   const hangTimeLoading = !hangTime && !hangTimeError;
   const resolveTimeLoading = !resolveTime && !resolveTimeError;
   const activityLoading = !activity && !activityError;
+
+  const isRangeError = (err: unknown) =>
+    err instanceof FetchError && err.status === 400;
+  const rangeRejected = [
+    statsError,
+    lbError,
+    hangTimeError,
+    resolveTimeError,
+    activityError,
+  ].some(isRangeError);
 
   let statsPieData;
   if (stats) {
@@ -256,6 +269,17 @@ export default function ProgramUI() {
             </Alert.Title>
             <Alert.Description>
               Please try again by refreshing.
+            </Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
+      {rangeRejected && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>That date range isn&apos;t permitted</Alert.Title>
+            <Alert.Description>
+              Please choose a range of {MAX_ACTIVITY_SPAN_DAYS} days or less.
             </Alert.Description>
           </Alert.Content>
         </Alert>
@@ -404,7 +428,7 @@ export default function ProgramUI() {
           </Card>
         </div>
       </>
-      {statsError && (
+      {statsError && !isRangeError(statsError) && (
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
@@ -536,7 +560,7 @@ export default function ProgramUI() {
         </div>
       </Card>
       <div className="flex flex-row gap-2">
-        {lbError && (
+        {lbError && !isRangeError(lbError) && (
           <Alert status="danger">
             <Alert.Indicator />
             <Alert.Content>

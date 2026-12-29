@@ -1,5 +1,6 @@
 // REVIEWER NOTE: This route used for the profile page and program pages to get answer trends data was generated with Claude Code
 import { getProgramReplyActivity, getUserAuthStatus } from "@/app/lib/data";
+import { parseActivityRange } from "@/app/lib/activity-range";
 import { jsonResponse } from "@/app/lib/tools";
 
 import { type NextRequest } from "next/server";
@@ -15,26 +16,18 @@ export async function GET(
   }
 
   const params = req.nextUrl.searchParams;
-  const oldest = params.get("oldest");
-  const newest = params.get("newest");
-
-  let oldestDate;
-  if (oldest) {
-    oldestDate = new Date(Number(oldest));
-  } else {
-    oldestDate = new Date("2000-01-01T00:00:00Z");
-  }
-  let newestDate;
-  if (newest) {
-    newestDate = new Date(Number(newest));
-  } else {
-    newestDate = new Date();
+  const range = parseActivityRange(params.get("oldest"), params.get("newest"));
+  if (!range.ok) {
+    return jsonResponse(
+      { status: "Bad Request", message: range.error },
+      { status: 400 },
+    );
   }
 
   const activity = await getProgramReplyActivity(
     programId,
-    oldestDate,
-    newestDate,
+    range.oldest,
+    range.newest,
   );
   return jsonResponse(activity);
 }

@@ -5,6 +5,7 @@ import { prisma } from "./prisma";
 import { AnswerActivity } from "./types";
 import { buildScraperUrl } from "./scraper";
 import { ITEMS_PER_PAGE } from "./constants";
+import { validateActivitySpan } from "./activity-range";
 
 export async function getUserAuthStatus() {
   const session = await auth.api.getSession({
@@ -274,6 +275,11 @@ function bucketReplyActivity(
       average: 0,
     }));
 
+  if (spanStart && spanEnd) {
+    const spanError = validateActivitySpan(spanStart, spanEnd);
+    if (spanError) throw new Error(spanError);
+  }
+
   if (replies.length === 0) {
     return { byDate: [], byWeekday: emptyWeekday(), byHour: emptyHour() };
   }
@@ -373,6 +379,8 @@ export async function getProgramReplyActivity(
   newest: Date,
 ): Promise<AnswerActivity> {
   await throwIfNoAuth();
+  const spanError = validateActivitySpan(oldest, newest);
+  if (spanError) throw new Error(spanError);
   const replies = await prisma.reply.findMany({
     where: {
       ticket: { programId },
