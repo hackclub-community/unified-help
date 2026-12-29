@@ -3,7 +3,7 @@
 // The HCA integration is not the point of this project, so I don't think this is complete slop.
 
 import { betterAuth, type User } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
 import { prisma } from "./prisma";
@@ -30,14 +30,41 @@ export const auth = betterAuth({
       slackId: {
         type: "string",
         required: false,
-        input: false
       },
       slackUserId: {
         type: "string",
         required: false,
-        input: false
       },
     },
+  },
+  hooks: {
+    // Slack identity is written only by the server-side OAuth mapping
+    // (mapProfileToUser). Better Auth's input filter also drops it there, so
+    // this hook is the only check on client-supplied values. It applies to every
+    // endpoint, including /update-user and /sign-up/email.
+    before: createAuthMiddleware(async (ctx) => {
+      const body = ctx.body as Record<string, unknown> | undefined;
+      const query = ctx.query as Record<string, unknown> | undefined;
+      const fields = ["slackId", "slackUserId"];
+      if (
+        fields.some(
+          (f) => (body && f in body) || (query && f in query),
+        )
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message: "slackId is not allowed to be set",
+        });
+      }
+      if (
+        ctx.path === "/update-user" &&
+        body &&
+        ("name" in body || "image" in body)
+      ) {
+        throw new APIError("BAD_REQUEST", {
+          message: "name and image can not be updated",
+        });
+      }
+    }),
   },
   databaseHooks: {
     session: {
