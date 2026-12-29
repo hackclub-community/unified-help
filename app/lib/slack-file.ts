@@ -1,7 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SlackAttachment } from "./types";
 
-const ALLOWED_HOSTS = new Set(["slack-files.com", "files.slack.com"]);
+const ALLOWED_ORIGINS = new Map<string, string>([
+  ["slack-files.com", "https://slack-files.com"],
+  ["files.slack.com", "https://files.slack.com"],
+]);
 
 const INLINE_SAFE_CONTENT_TYPES = new Set([
   "image/png",
@@ -21,9 +24,10 @@ function signingKey(): string | undefined {
 export function isAllowedSlackFileUrl(url: string): URL | null {
   try {
     const parsed = new URL(url);
-    if (parsed.protocol === "https:" && ALLOWED_HOSTS.has(parsed.hostname)) {
-      return parsed;
-    }
+    if (parsed.protocol !== "https:") return null;
+    const origin = ALLOWED_ORIGINS.get(parsed.hostname);
+    if (!origin) return null;
+    return new URL(`${origin}${parsed.pathname}${parsed.search}`);
   } catch {
     // ignore
   }

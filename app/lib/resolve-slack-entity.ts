@@ -32,7 +32,7 @@ async function fetchFlaron<T>(path: string): Promise<T | null> {
     if (json.error) return null;
     return json as T;
   } catch (e) {
-    console.error(`Flaron API fetch failed: ${path}`, e);
+    console.error("Flaron API fetch failed: %s", path, e);
     return null;
   }
 }
