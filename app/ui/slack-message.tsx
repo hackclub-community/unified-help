@@ -4,7 +4,7 @@
 
 "use client";
 
-import { Fragment, ReactNode, useEffect, useState } from "react";
+import { Component, ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 import {
@@ -26,7 +26,7 @@ const SLACK_WORKSPACE_URL =
 
 interface SlackPattern {
   re: RegExp;
-  render: (match: RegExpMatchArray, key: number) => ReactNode;
+  render: (match: RegExpExecArray, key: number) => ReactNode;
 }
 
 export interface SlackMessageProps {
@@ -36,6 +36,12 @@ export interface SlackMessageProps {
 interface EntityCache<T> {
   [key: string]: T | null | undefined;
 }
+
+// ---------- Limits ----------
+
+const MAX_RENDER_CHARS = 10000;
+const MAX_SPANS = 500;
+const MAX_NESTING = 3;
 
 // ---------- Client-side cache ----------
 
@@ -199,19 +205,26 @@ function useResolvedEntities(text: string) {
 
 // ---------- Parser ----------
 
-let keyCounter = 0;
+interface ParseContext {
+  users: EntityCache<ResolvedSlackUser>;
+  channels: EntityCache<ResolvedSlackChannel>;
+  emojis: EntityCache<ResolvedSlackEmoji>;
+  spansLeft: number;
+}
 
-function parseSlackText(
-  text: string,
-  resolvedUsers: EntityCache<ResolvedSlackUser>,
-  resolvedChannels: EntityCache<ResolvedSlackChannel>,
-  resolvedEmojis: EntityCache<ResolvedSlackEmoji>,
-): ReactNode {
-  if (!text) return null;
+function renderNested(
+  inner: string,
+  ctx: ParseContext,
+  depth: number,
+): ReactNode[] | string {
+  if (depth >= MAX_NESTING) return inner;
+  return parseInline(inner, ctx, depth + 1);
+}
 
-  const patterns: SlackPattern[] = [
+function buildPatterns(ctx: ParseContext, depth: number): SlackPattern[] {
+  return [
     {
-      re: /```([\s\S]+?)```/,
+      re: /```([\s\S]+?)```/g,
       render: (m, key) => (
         <pre key={key} className="slack-codeblock">
           <code>{m[1]}</code>
@@ -219,7 +232,7 @@ function parseSlackText(
       ),
     },
     {
-      re: /`([^`]+)`/,
+      re: /`([^`]+)`/g,
       render: (m, key) => (
         <code key={key} className="slack-inline-code">
           {m[1]}
@@ -227,31 +240,25 @@ function parseSlackText(
       ),
     },
     {
-      re: /\*([^*\n]+)\*/,
+      re: /\*([^*\n]+)\*/g,
       render: (m, key) => (
-        <strong key={key}>
-          {parseSlackText(m[1], resolvedUsers, resolvedChannels, resolvedEmojis)}
-        </strong>
+        <strong key={key}>{renderNested(m[1], ctx, depth)}</strong>
       ),
     },
     {
-      re: /_([^_\n]+)_/,
+      re: /_([^_\n]+)_/g,
       render: (m, key) => (
-        <em key={key}>
-          {parseSlackText(m[1], resolvedUsers, resolvedChannels, resolvedEmojis)}
-        </em>
+        <em key={key}>{renderNested(m[1], ctx, depth)}</em>
       ),
     },
     {
-      re: /~([^~\n]+)~/,
+      re: /~([^~\n]+)~/g,
       render: (m, key) => (
-        <s key={key}>
-          {parseSlackText(m[1], resolvedUsers, resolvedChannels, resolvedEmojis)}
-        </s>
+        <s key={key}>{renderNested(m[1], ctx, depth)}</s>
       ),
     },
     {
-      re: /<(https?:\/\/[^|>]+)\|([^>]+)>/,
+      re: /<(https?:\/\/[^|>]+)\|([^>]+)>/g,
       render: (m, key) => (
         <a key={key} href={m[1]} target="_blank" rel="noopener noreferrer">
           {m[2]}
@@ -259,7 +266,7 @@ function parseSlackText(
       ),
     },
     {
-      re: /<(https?:\/\/[^>]+)>/,
+      re: /<(https?:\/\/[^>]+)>/g,
       render: (m, key) => (
         <a key={key} href={m[1]} target="_blank" rel="noopener noreferrer">
           {m[1]}
@@ -267,11 +274,11 @@ function parseSlackText(
       ),
     },
     {
-      re: /<@([A-Z0-9]+)(?:\|([^>]*))?>/,
+      re: /<@([A-Z0-9]+)(?:\|([^>]*))?>/g,
       render: (m, key) => {
         const id = m[1];
         const fallback = m[2] ?? id;
-        const user = resolvedUsers[id] ?? getCachedUser(id);
+        const user = ctx.users[id] ?? getCachedUser(id);
         return (
           <a
             key={key}
@@ -286,15 +293,14 @@ function parseSlackText(
       },
     },
     {
-      re: /<#([A-Z0-9]+)(?:\|([^>]*))?>/,
+      re: /<#([A-Z0-9]+)(?:\|([^>]*))?>/g,
       render: (m, key) => {
         const id = m[1];
         const fallback = m[2] ?? id;
-        const channel = resolvedChannels[id] ?? getCachedChannel(id);
+        const channel = ctx.channels[id] ?? getCachedChannel(id);
         return (
-          <span className="inline-flex items-center gap-1">
+          <span key={key} className="inline-flex items-center gap-1">
             <a
-              key={key}
               href={`${SLACK_WORKSPACE_URL}/archives/${id}`}
               target="_blank"
               rel="noopener noreferrer"
@@ -316,35 +322,29 @@ function parseSlackText(
       },
     },
     {
-      re: /<!(here|channel|everyone)>/,
+      re: /<!(here|channel|everyone)>/g,
       render: (m, key) => (
-        <span
-          key={key}
-          className="slack-mention font-medium text-blue-600"
-        >
+        <span key={key} className="slack-mention font-medium text-blue-600">
           @{m[1]}
         </span>
       ),
     },
     {
-      re: /<!subteam\^([A-Z0-9]+)(?:\|([^>]*))?>/,
+      re: /<!subteam\^([A-Z0-9]+)(?:\|([^>]*))?>/g,
       render: (m, key) => {
         const fallback = m[2] ?? m[1];
         return (
-          <span
-            key={key}
-            className="slack-mention font-medium text-blue-600"
-          >
+          <span key={key} className="slack-mention font-medium text-blue-600">
             @{fallback}
           </span>
         );
       },
     },
     {
-      re: /:([a-z0-9_+\-]+):/,
+      re: /:([a-z0-9_+\-]+):/g,
       render: (m, key) => {
         const name = m[1];
-        const emoji = resolvedEmojis[name] ?? getCachedEmoji(name);
+        const emoji = ctx.emojis[name] ?? getCachedEmoji(name);
         if (emoji?.url) {
           return (
             // eslint-disable-next-line @next/next/no-img-element
@@ -363,55 +363,108 @@ function parseSlackText(
       },
     },
   ];
+}
 
-  let earliest: { pattern: SlackPattern; match: RegExpMatchArray } | null =
-    null;
+// Single left-to-right pass: each token is found once, so there is no
+// recursion over the remaining text. Recursion only happens for emphasis
+// contents, and renderNested caps that at MAX_NESTING levels.
+function parseInline(
+  text: string,
+  ctx: ParseContext,
+  depth: number,
+): ReactNode[] {
+  const patterns = buildPatterns(ctx, depth);
+  const nextMatches: (RegExpExecArray | null | undefined)[] = patterns.map(
+    () => undefined,
+  );
+  const out: ReactNode[] = [];
+  let pos = 0;
+  let key = 0;
 
-  for (const pattern of patterns) {
-    const match = text.match(pattern.re);
-    if (match && match.index !== undefined) {
-      if (earliest === null || match.index < (earliest.match.index as number)) {
-        earliest = { pattern, match };
+  while (pos < text.length && ctx.spansLeft > 0) {
+    let earliest: { pattern: SlackPattern; match: RegExpExecArray } | null =
+      null;
+
+    for (let i = 0; i < patterns.length; i++) {
+      let match = nextMatches[i];
+      if (match === undefined || (match !== null && match.index < pos)) {
+        patterns[i].re.lastIndex = pos;
+        match = patterns[i].re.exec(text);
+        nextMatches[i] = match;
+      }
+      if (match && (earliest === null || match.index < earliest.match.index)) {
+        earliest = { pattern: patterns[i], match };
       }
     }
+
+    if (!earliest) break;
+
+    const { pattern, match } = earliest;
+    if (match.index > pos) out.push(text.slice(pos, match.index));
+    out.push(pattern.render(match, key++));
+    ctx.spansLeft--;
+    pos = match.index + match[0].length;
   }
 
-  if (!earliest) return text;
-
-  const { pattern, match } = earliest;
-  const index = match.index as number;
-  const before = text.slice(0, index);
-  const after = text.slice(index + match[0].length);
-
-  return (
-    <Fragment key={keyCounter++}>
-      {before}
-      {pattern.render(match, keyCounter++)}
-      {parseSlackText(after, resolvedUsers, resolvedChannels, resolvedEmojis)}
-    </Fragment>
-  );
+  if (pos < text.length) out.push(text.slice(pos));
+  return out;
 }
 
 // ---------- Component ----------
 
+class SlackMessageBoundary extends Component<
+  { text: string; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <div className="slack-message whitespace-pre-wrap">
+          {this.props.text}
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function SlackMessage({ text }: SlackMessageProps) {
   const { users, channels, emojis } = useResolvedEntities(text);
+
+  if (text.length > MAX_RENDER_CHARS) {
+    return <div className="slack-message whitespace-pre-wrap">{text}</div>;
+  }
+
+  const ctx: ParseContext = {
+    users,
+    channels,
+    emojis,
+    spansLeft: MAX_SPANS,
+  };
   const lines = text.split("\n");
 
   return (
-    <div className="slack-message">
-      {lines.map((line, i) => {
-        if (line.startsWith("&gt;") || line.startsWith(">")) {
-          const quoteText = line.replace(/^&gt;|^>/, "").trim();
-          return (
-            <blockquote key={i} className="slack-quote">
-              {parseSlackText(quoteText, users, channels, emojis)}
-            </blockquote>
-          );
-        }
-        return <div key={i}>{parseSlackText(line, users, channels, emojis)}</div>;
-      })}
-    </div>
+    <SlackMessageBoundary text={text}>
+      <div className="slack-message">
+        {lines.map((line, i) => {
+          if (line.startsWith("&gt;") || line.startsWith(">")) {
+            const quoteText = line.replace(/^&gt;|^>/, "").trim();
+            return (
+              <blockquote key={i} className="slack-quote">
+                {parseInline(quoteText, ctx, 0)}
+              </blockquote>
+            );
+          }
+          return <div key={i}>{parseInline(line, ctx, 0)}</div>;
+        })}
+      </div>
+    </SlackMessageBoundary>
   );
 }
 

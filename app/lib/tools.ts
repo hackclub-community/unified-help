@@ -1,4 +1,5 @@
 import { getSlackUser } from "./data";
+import { MAX_TITLE_LENGTH } from "./limits";
 
 export function jsonResponse(data: unknown, init?: ResponseInit) {
   return new Response(JSON.stringify(data), {
@@ -15,7 +16,9 @@ export function getShortTitle(str: string) {
     if (index === -1) return;
     if (index < cutoff) cutoff = index;
   });
-  return str.substring(0, cutoff);
+  const title = str.substring(0, cutoff);
+  if (title.length <= MAX_TITLE_LENGTH) return title;
+  return title.substring(0, MAX_TITLE_LENGTH).trimEnd() + "…";
 }
 
 export async function getResolver(str: string) {

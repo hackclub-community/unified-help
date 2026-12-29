@@ -42,6 +42,7 @@ import {
 } from "../lib/types";
 import Post from "./post";
 import { getShortTitle } from "../lib/tools";
+import { MAX_MESSAGE_LENGTH } from "../lib/limits";
 import Link from "next/link";
 import {
   REFRESH_INTERVAL,
@@ -902,6 +903,7 @@ export default function TicketUI({
                       <div className="flex flex-col gap-2 w-full">
                         <TextArea
                           className="w-full h-32"
+                          maxLength={MAX_MESSAGE_LENGTH}
                           onChange={(e) => setMessage(e.target.value)}
                           value={message}
                           onKeyDown={(e) => {
@@ -1035,6 +1037,7 @@ export default function TicketUI({
                         <div className="flex flex-col gap-2 w-full">
                           <TextArea
                             className="w-full h-32"
+                            maxLength={MAX_MESSAGE_LENGTH}
                             onChange={(e) => setINote(e.target.value)}
                             value={inote}
                             onKeyDown={(e) => {

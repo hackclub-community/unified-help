@@ -19,6 +19,7 @@ import { canCreateManagedProgram, isAdmin, isHelper, isOrg } from "./data";
 import { throwIfNoAuth } from "./data";
 import { buildScraperUrl } from "./scraper";
 import { diffFields, writeAuditLog, type AuditEntry } from "./audit";
+import { MAX_MESSAGE_LENGTH } from "./limits";
 
 async function auditAction(entry: AuditEntry) {
   const session = await auth.api.getSession({
@@ -1143,6 +1144,8 @@ export async function replyToTicket(
   enableCtx: boolean,
 ) {
   if (message.length === 0) throw new Error("Message is too short");
+  if (message.length > MAX_MESSAGE_LENGTH)
+    throw new Error(`Message is too long (max ${MAX_MESSAGE_LENGTH} characters)`);
 
   let assignedFirst = false;
 
@@ -1508,6 +1511,8 @@ export async function postINote(
   programId: string,
   message: string,
 ) {
+  if (message.length > MAX_MESSAGE_LENGTH)
+    throw new Error(`Note is too long (max ${MAX_MESSAGE_LENGTH} characters)`);
   await throwIfNoAuth();
   const helper = await isHelper(programId);
   if (!helper) throw new Error("unauthorized");
