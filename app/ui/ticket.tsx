@@ -267,8 +267,8 @@ export default function TicketUI({
 
   async function handleLinkSlack() {
     setLinkingSlack(true);
-    await authClient.oauth2.link({
-      providerId: "slack",
+    await authClient.linkSocial({
+      provider: "slack",
       callbackURL: `/programs/${programId}/ticket/${id}`,
     });
   }

@@ -2,7 +2,7 @@
 // Full disclosure: The majority of the HCA implementation is from ChatGPT and Claude Code.
 // The HCA integration is not the point of this project, so I don't think this is complete slop.
 
-import { betterAuth, type User } from "better-auth";
+import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { genericOAuth } from "better-auth/plugins";
@@ -188,17 +188,14 @@ export const auth = betterAuth({
           overrideUserInfo: true,
 
           mapProfileToUser: async (profile) => {
-            const slackId = profile.slack_id; // whatever field your OAuth puts it in
+            const slackId = profile.slack_id as string; // whatever field your OAuth puts it in
 
-            const user = await createUser(profile.slack_id);
-            // `slackId` and `slackUserId` are declared in `user.additionalFields`
-            // above and are persisted at runtime, but better-auth types this
-            // return as `Partial<User>` (base fields only), hence the assertion.
+            const user = await createUser(slackId);
             return {
               slackId,
               slackUserId: user?.id ?? null,
               name: user?.username ?? "user",
-            } as Partial<User>;
+            };
           },
 
           authorizationUrl: "https://auth.hackclub.com/oauth/authorize",
@@ -277,6 +274,10 @@ export const auth = betterAuth({
           scopes: [],
 
           responseType: "code",
+
+          // Slack's custom getToken below does not send a code_verifier, so
+          // PKCE stays off for this provider.
+          pkce: false,
 
           // Lock the authorization to the Hack Club workspace so users can't
           // accidentally link a Slack account from another workspace, and

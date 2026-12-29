@@ -1200,8 +1200,13 @@ export async function replyToTicket(
     throw new Error("PARENT_MESSAGE_DELETED");
   }
 
+  const slackAccount = await prisma.account.findFirst({
+    where: { userId: session.user.id, providerId: "slack" },
+    select: { id: true },
+  });
+  if (!slackAccount) throw new Error("SLACK_NOT_LINKED");
   const tokenRes = await auth.api.getAccessToken({
-    body: { providerId: "slack" },
+    body: { accountId: slackAccount.id },
     headers: await headers(),
   });
   if (!tokenRes?.accessToken) {
