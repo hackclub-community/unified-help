@@ -171,9 +171,11 @@ export async function startBacklog(
   }
   const program = await prisma.program.findUnique({
     where: { id: programId },
-    select: { name: true, channelId: true },
+    select: { name: true, channelId: true, managed: true },
   });
   if (!program) throw new Error("Program not found");
+  if (program.managed && !(await isAdmin()))
+    throw await denyAccess("startBacklog", "not_permitted");
   if (!(await isPublicChannel(program.channelId))) {
     return {
       error:
@@ -213,6 +215,12 @@ export async function stopBacklog(programId: string) {
   await throwIfNoAuth();
   const org = await isOrg(programId);
   if (!org) throw await denyAccess("stopBacklog", "not_permitted");
+  const program = await prisma.program.findUnique({
+    where: { id: programId },
+    select: { managed: true },
+  });
+  if (program?.managed && !(await isAdmin()))
+    throw await denyAccess("stopBacklog", "not_permitted");
   const session = await auth.api.getSession({
     headers: await headers(),
   });
