@@ -2,7 +2,13 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { auth } from "./auth";
 import { prisma } from "./prisma";
-import { recordSuspiciousActivity, type SuspiciousActor } from "./suspicious";
+import {
+  actorLabel,
+  recordSuspiciousActivity,
+  type SuspiciousActor,
+} from "./suspicious";
+import { notifyAdmins } from "./slack";
+import { writeAuditLog } from "./audit";
 
 const DESTRUCTIVE_ACTIONS = ["program.delete", "ticket.delete", "user.ban"];
 const BURST_WINDOW_MS = 10 * 60 * 1000;
@@ -54,6 +60,23 @@ export async function logUnauthorizedPageAccess(path: string) {
       `a visit to ${path} without permission`,
     ),
   );
+}
+
+export async function recordAuditLogAccess(page: number) {
+  const actor = await currentActor();
+  after(async () => {
+    await writeAuditLog(
+      { userId: actor.userId, slackId: actor.slackId },
+      {
+        action: "audit_log.view",
+        targetType: "audit_log",
+        details: { page },
+      },
+    );
+    await notifyAdmins(
+      `${actorLabel(actor)} viewed the Unified Help audit log (page ${page}).`,
+    );
+  });
 }
 
 export async function watchDestructiveActivity() {

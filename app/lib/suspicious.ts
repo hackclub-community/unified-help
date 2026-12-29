@@ -14,7 +14,7 @@ export function escapeSlack(text: string) {
     .replace(/>/g, "&gt;");
 }
 
-function actorLabel(actor: SuspiciousActor) {
+export function actorLabel(actor: SuspiciousActor) {
   if (actor.slackId) return `<@${actor.slackId}>`;
   if (actor.name) return escapeSlack(actor.name);
   if (actor.userId) return `user ${actor.userId}`;

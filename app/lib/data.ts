@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { auth } from "./auth";
-import { denyAccess } from "./security";
+import { denyAccess, recordAuditLogAccess } from "./security";
 import { prisma } from "./prisma";
 import { AnswerActivity } from "./types";
 import { buildScraperUrl } from "./scraper";
@@ -934,6 +934,7 @@ export async function getTicketByTs(ts: string) {
 export async function getAuditLogs(page: number = 1) {
   await throwIfNoAuth();
   if (!(await isAdmin())) throw await denyAccess("getAuditLogs", "not_admin");
+  await recordAuditLogAccess(page);
 
   const [total, logs] = await Promise.all([
     prisma.auditLog.count(),
