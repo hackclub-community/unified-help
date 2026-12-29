@@ -1,7 +1,7 @@
 import { Prisma, SlackUser, Ticket } from "@/generated/prisma/client";
 
 export type SlackUserWithPrograms = Prisma.SlackUserGetPayload<{
-  include: { programs: true };
+  include: { programs: { select: typeof publicProgramRefSelect } };
 }>;
 
 export type UserWithSlackUser = Prisma.UserGetPayload<{
@@ -18,7 +18,7 @@ export type ProgramWithAssignees = Prisma.ProgramGetPayload<{
             name: true;
             image: true;
             slackUserId: true;
-            programsOrganizing: true;
+            programsOrganizing: { select: typeof publicProgramRefSelect };
           };
         };
       };
@@ -39,7 +39,7 @@ type TicketPayload = Prisma.TicketGetPayload<{
       include: {
         slackUser: {
           include: {
-            programs: true;
+            programs: { select: typeof publicProgramRefSelect };
           };
         };
       };
@@ -47,6 +47,7 @@ type TicketPayload = Prisma.TicketGetPayload<{
     slackUser: true;
     assignees: true;
     program: {
+      omit: { helperChannelId: true };
       include: {
         tags: true
       }
@@ -59,7 +60,7 @@ type TicketDetailed = Prisma.TicketGetPayload<{
   include: {
     slackUser: true;
     assignees: true;
-    program: true;
+    program: { select: typeof publicProgramRefSelect };
     resolver: true;
     firstResponseUser: true;
     tag: true,
@@ -156,25 +157,32 @@ export type GlobalStats = {
   registered: number;
   slackUsers: number;
 };
-export type ProgramWithCount = Prisma.ProgramGetPayload<{
-  include: {
-    _count: {
-      select: {
-        tickets: true;
-        assignedUsers: true;
-      };
-    };
-  };
+export const publicProgramRefSelect = {
+  id: true,
+  name: true,
+  logo: true,
+} satisfies Prisma.ProgramSelect;
+export const publicProgramSelect = {
+  ...publicProgramRefSelect,
+  _count: {
+    select: {
+      tickets: true,
+      assignedUsers: true,
+    },
+  },
+} satisfies Prisma.ProgramSelect;
+export type PublicProgram = Prisma.ProgramGetPayload<{
+  select: typeof publicProgramSelect;
 }>;
 export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
   include: {
-    programs: true;
+    programs: { select: typeof publicProgramSelect };
     users: {
       select: { id: true; isAdmin: true };
     };
     createdTickets: {
       include: {
-        program: true;
+        program: { select: typeof publicProgramRefSelect };
         assignees: true;
         resolver: true;
         firstResponseUser: true;
@@ -182,7 +190,7 @@ export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
     };
     resolvedTickets: {
       include: {
-        program: true;
+        program: { select: typeof publicProgramRefSelect };
         assignees: true;
         resolver: true;
         firstResponseUser: true;
@@ -190,7 +198,7 @@ export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
     };
     assignedTickets: {
       include: {
-        program: true;
+        program: { select: typeof publicProgramRefSelect };
         assignees: true;
         resolver: true;
         firstResponseUser: true;
@@ -209,7 +217,7 @@ export type SlackUserDetailed = Prisma.SlackUserGetPayload<{
 }>;
 export type TicketWithAssigneesAndProgram = Prisma.TicketGetPayload<{
   include: {
-    program: true;
+    program: { select: typeof publicProgramRefSelect };
     assignees: true;
     resolver: true;
     firstResponseUser: true;
@@ -218,7 +226,7 @@ export type TicketWithAssigneesAndProgram = Prisma.TicketGetPayload<{
 
 export type SlackUserWithStats = Prisma.SlackUserGetPayload<{
   include: {
-    programs: true;
+    programs: { select: typeof publicProgramRefSelect };
     _count: {
       select: {
         programs: true;

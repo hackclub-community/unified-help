@@ -17,6 +17,7 @@ import {
 import { setSlackUserBanned } from "../lib/actions";
 import {
   AnswerActivity,
+  PublicProgram,
   SlackUserDetailed,
   TicketWithAssigneesAndProgram,
 } from "../lib/types";
@@ -37,7 +38,6 @@ import {
   XIcon,
 } from "lucide-react";
 import Image from "next/image";
-import { Program } from "@/generated/prisma/browser";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import TicketTable from "./ticket-table";
@@ -59,7 +59,7 @@ export default function ProfileUI({
   banStatus,
 }: {
   profile: SlackUserDetailed;
-  program?: Program;
+  program?: PublicProgram;
   frt?: number | null | undefined;
   frtMedian?: number | null | undefined;
   resolveTime?: number | null | undefined;
@@ -68,7 +68,7 @@ export default function ProfileUI({
   assignedAndResolvedCount: number;
   repliesCount: number;
   repliedTickets: TicketWithAssigneesAndProgram[];
-  programs: Program[];
+  programs: PublicProgram[];
   isAdmin: boolean;
   banStatus: { banned: boolean; reason: string | null } | null;
 }) {

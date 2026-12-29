@@ -1,7 +1,7 @@
 "use client";
 import { ComboBox, Input, Key, ListBox, Spinner } from "@heroui/react";
 import useSWR from "swr";
-import { Program } from "@/generated/prisma/client";
+import { Program } from "@/generated/prisma/browser";
 import { fetcher } from "../lib/swr";
 import Image from "next/image";
 import { useRouter, useParams } from "next/navigation";
@@ -19,7 +19,7 @@ export default function ProgramSelector() {
     data: programs,
     error: programsError,
     isLoading: programsIsLoading,
-  } = useSWR<Program[]>(`/api/programs/list`, fetcher);
+  } = useSWR<Pick<Program, "id" | "name" | "logo">[]>(`/api/programs/list`, fetcher);
   const params = useParams();
   const selectedKey = normalizeProgramId(params.programId);
 

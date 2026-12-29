@@ -1,7 +1,7 @@
 import { auth } from "@/app/lib/auth";
 import {
   getAllAssignedAndResolvedTicketsCount,
-  getProgram,
+  getPublicProgram,
   getPrograms,
   getSlackUserBanStatus,
   isAdmin,
@@ -63,7 +63,7 @@ export default async function ProfilePage({
   const { profileId, programId } = await params;
 
   const profile = await getSlackUserDetailedCached(profileId, programId);
-  const program = await getProgram(programId);
+  const program = await getPublicProgram(programId);
   if (!profile || !program) notFound();
   const { avg: frt, median: frtMedian } = await getUserFirstResponseTime(
     profileId,

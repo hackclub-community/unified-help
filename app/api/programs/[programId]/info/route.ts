@@ -1,4 +1,4 @@
-import { getProgram, getUserAuthStatus } from "@/app/lib/data";
+import { getProgram, getUserAuthStatus, isOrg } from "@/app/lib/data";
 import { jsonResponse } from "@/app/lib/tools";
 import { type NextRequest } from "next/server";
 
@@ -14,6 +14,9 @@ export async function GET(
   const program = await getProgram(programId);
   if (program === null) {
     return jsonResponse({ status: "Not found" }, { status: 404 });
+  }
+  if (!(await isOrg(programId))) {
+    return jsonResponse({ ...program, helperChannelId: null });
   }
   return jsonResponse(program);
 }

@@ -1,5 +1,5 @@
 "use client";
-import { GlobalStats, ProgramWithCount } from "../lib/types";
+import { GlobalStats, PublicProgram } from "../lib/types";
 import {
   Avatar,
   Button,
@@ -43,7 +43,7 @@ export default function HomeUI({
   programs,
 }: {
   stats: GlobalStats;
-  programs: ProgramWithCount[];
+  programs: PublicProgram[];
 }) {
   const { data: session } = authClient.useSession();
 

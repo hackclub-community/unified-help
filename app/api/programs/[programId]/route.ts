@@ -2,6 +2,7 @@ import { ITEMS_PER_PAGE } from "@/app/lib/constants";
 import { getUserAuthStatus } from "@/app/lib/data";
 import { prisma } from "@/app/lib/prisma";
 import { jsonResponse } from "@/app/lib/tools";
+import { publicProgramRefSelect } from "@/app/lib/types";
 import { Prisma } from "@/generated/prisma/client";
 import { type NextRequest } from "next/server";
 
@@ -66,7 +67,7 @@ export async function GET(
     include: {
       slackUser: true,
       assignees: true,
-      program: true,
+      program: { select: publicProgramRefSelect },
       resolver: true,
       firstResponseUser: true,
       tag: true,

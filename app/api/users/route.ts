@@ -2,6 +2,7 @@ import { ITEMS_PER_PAGE } from "@/app/lib/constants";
 import { getUserAuthStatus } from "@/app/lib/data";
 import { prisma } from "@/app/lib/prisma";
 import { jsonResponse } from "@/app/lib/tools";
+import { publicProgramRefSelect } from "@/app/lib/types";
 import { Prisma } from "@/generated/prisma/client";
 import { type NextRequest } from "next/server";
 
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
       ...(filters.length ? { AND: filters } : {}),
     },
     include: {
-      programs: true,
+      programs: { select: publicProgramRefSelect },
       _count: {
         select: {
           programs: true,

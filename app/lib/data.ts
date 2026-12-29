@@ -6,6 +6,7 @@ import { AnswerActivity } from "./types";
 import { buildScraperUrl } from "./scraper";
 import { ITEMS_PER_PAGE } from "./constants";
 import { validateActivitySpan } from "./activity-range";
+import { publicProgramRefSelect, publicProgramSelect } from "./types";
 
 export async function getUserAuthStatus() {
   const session = await auth.api.getSession({
@@ -45,7 +46,7 @@ export async function getSlackUser(id: string) {
       id: id,
     },
     include: {
-      programs: true,
+      programs: { select: publicProgramRefSelect },
     },
   });
 }
@@ -68,7 +69,7 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
       id: id,
     },
     include: {
-      programs: true,
+      programs: { select: publicProgramSelect },
       users: {
         select: { id: true, isAdmin: true },
       },
@@ -77,7 +78,7 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
           programId: programId,
         },
         include: {
-          program: true,
+          program: { select: publicProgramRefSelect },
           assignees: true,
           resolver: true,
           firstResponseUser: true,
@@ -96,7 +97,7 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
           },
         },
         include: {
-          program: true,
+          program: { select: publicProgramRefSelect },
           assignees: true,
           resolver: true,
           firstResponseUser: true,
@@ -110,7 +111,7 @@ export async function getSlackUserDetailed(id: string, programId?: string) {
           programId: programId,
         },
         include: {
-          program: true,
+          program: { select: publicProgramRefSelect },
           assignees: true,
           resolver: true,
           firstResponseUser: true,
@@ -408,32 +409,23 @@ export async function getUser(id: string) {
       slackUserId: true,
       slackUser: {
         include: {
-          programs: {
-            include: {
-              _count: {
-                select: {
-                  tickets: true,
-                  assignedUsers: true,
-                },
-              },
-            },
-          },
+          programs: { select: publicProgramSelect },
         },
       },
-      programsOrganizing: true,
+      programsOrganizing: { select: publicProgramRefSelect },
     },
   });
 }
 export async function getPrograms() {
   return await prisma.program.findMany({
-    include: {
-      _count: {
-        select: {
-          tickets: true,
-          assignedUsers: true,
-        },
-      },
-    },
+    select: publicProgramSelect,
+  });
+}
+export async function getPublicProgram(id: string) {
+  await throwIfNoAuth();
+  return await prisma.program.findUnique({
+    where: { id },
+    select: publicProgramSelect,
   });
 }
 export async function getAllProgramChannelIds(): Promise<string[]> {
@@ -469,7 +461,7 @@ export async function getProgram(id: string) {
               name: true,
               image: true,
               slackUserId: true,
-              programsOrganizing: true,
+              programsOrganizing: { select: publicProgramRefSelect },
             },
           },
         },
@@ -619,7 +611,7 @@ export async function getResolvedTicketsCount(
       id: true,
       username: true,
       isBot: true,
-      programs: true,
+      programs: { select: publicProgramRefSelect },
       _count: {
         select: {
           programs: {
@@ -800,7 +792,7 @@ export async function getTicketsWithRepliesFromUser(userId: string) {
       },
     },
     include: {
-      program: true,
+      program: { select: publicProgramRefSelect },
       assignees: true,
       resolver: true,
       firstResponseUser: true,
@@ -821,7 +813,7 @@ export async function getTicket(ticketId: string) {
         include: {
           slackUser: {
             include: {
-              programs: true,
+              programs: { select: publicProgramRefSelect },
             },
           },
         },
@@ -832,6 +824,7 @@ export async function getTicket(ticketId: string) {
       slackUser: true,
       assignees: true,
       program: {
+        omit: { helperChannelId: true },
         include: {
           tags: true,
         },
