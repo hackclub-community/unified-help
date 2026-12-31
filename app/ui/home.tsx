@@ -154,7 +154,7 @@ export default function HomeUI({
                 </Button>
               </Link>
               <Link
-                href="https://github.com/normalperson543/unified-help"
+                href="https://github.com/hackclub-community/unified-help"
                 target="_blank"
               >
                 <Button variant="secondary">

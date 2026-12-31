@@ -23,7 +23,7 @@ export default function HelpDropdown() {
             </Label>
           </Dropdown.Item>
           <Dropdown.Item
-            href="https://github.com/normalperson543/unified-help"
+            href="https://github.com/hackclub-community/unified-help"
             target="_blank"
           >
             <FaGithub width={16} />
