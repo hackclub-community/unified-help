@@ -222,3 +222,18 @@ model AuditLog {
   @@index([actorUserId])
   @@index([createdAt])
 }
+
+model AlertState {
+  key             String   @id
+  lastSentAt      DateTime
+  suppressedCount Int      @default(0)
+}
+
+model PendingAlert {
+  key       String   @id
+  text      String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

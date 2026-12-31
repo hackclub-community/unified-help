@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { auth } from "./auth";
 import { revalidatePath } from "next/cache";
 import { prisma } from "./prisma";
@@ -198,8 +199,10 @@ export async function startBacklog(
   if (!resp.ok) {
     throw new Error("Could not start backlog job");
   }
-  await notifyAdmins(
-    `A backlog job was started for ${program.name} by <@${session.user.slackId}> (${backlogFrom ?? "beginning"} to ${backlogTo ?? "now"}).`,
+  after(() =>
+    notifyAdmins(
+      `A backlog job was started for ${program.name} by <@${session.user.slackId}> (${backlogFrom ?? "beginning"} to ${backlogTo ?? "now"}).`,
+    ),
   );
   await auditAction({
     action: "program.backlog.start",
@@ -371,8 +374,10 @@ export async function saveHelperChannelId(
     const session = await auth.api.getSession({
       headers: await headers(),
     });
-    await notifyAdmins(
-      `The organizer channel ID for ${current.name} was changed from ${current.helperChannelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+    after(() =>
+      notifyAdmins(
+        `The organizer channel ID for ${current.name} was changed from ${current.helperChannelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+      ),
     );
   }
   await auditAction({
@@ -501,8 +506,10 @@ export async function updateInfo(
     }
     const adminFieldsChanged = ["claimed", "nPlus"].filter((k) => k in changes);
     if (adminFieldsChanged.length > 0) {
-      await notifyAdmins(
-        `${name} had ${adminFieldsChanged.join(" and ")} changed on Unified Help by <@${session?.user?.slackId}>.`,
+      after(() =>
+        notifyAdmins(
+          `${name} had ${adminFieldsChanged.join(" and ")} changed on Unified Help by <@${session?.user?.slackId}>.`,
+        ),
       );
     }
   }
@@ -510,8 +517,10 @@ export async function updateInfo(
     const session = await auth.api.getSession({
       headers: await headers(),
     });
-    await notifyAdmins(
-      `The channel ID for ${name} was changed from ${current.channelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+    after(() =>
+      notifyAdmins(
+        `The channel ID for ${name} was changed from ${current.channelId} to ${channelId} by <@${session?.user?.slackId}>.`,
+      ),
     );
   }
   revalidatePath(`/programs/${programId}/settings`);
@@ -568,8 +577,10 @@ export async function createProgram(
       ...(admin && { claimed }),
     },
   });
-  await notifyAdmins(
-    `A new program, ${name}, was created by <@${session.user.slackId}>.`,
+  after(() =>
+    notifyAdmins(
+      `A new program, ${name}, was created by <@${session.user.slackId}>.`,
+    ),
   );
   await writeAuditLog(
     { userId: session.user.id, slackId: session.user.slackId ?? null },
@@ -650,8 +661,10 @@ export async function createManagedProgram(
       pocUserId: session.user.id,
     },
   });
-  await notifyAdmins(
-    `A new managed program, ${name}, was created by <@${session.user.slackId}>.`,
+  after(() =>
+    notifyAdmins(
+      `A new managed program, ${name}, was created by <@${session.user.slackId}>.`,
+    ),
   );
   await writeHelperChannelId(orgChannelId, program.id);
   await writeAuditLog(
@@ -1595,8 +1608,10 @@ export async function deleteProgram(programId: string) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
-  await notifyAdmins(
-    `${deletedProgram?.name ?? programId} was deleted on Unified Help by <@${session?.user?.slackId}>, along with all of its tickets.`,
+  after(() =>
+    notifyAdmins(
+      `${deletedProgram?.name ?? programId} was deleted on Unified Help by <@${session?.user?.slackId}>, along with all of its tickets.`,
+    ),
   );
   await auditAction({
     action: "program.delete",
@@ -1634,8 +1649,10 @@ export async function deleteTicket(ticketId: string) {
   const session = await auth.api.getSession({
     headers: await headers(),
   });
-  await notifyAdmins(
-    `Ticket ${ticketId} in program ${ticket.programId} was deleted on Unified Help by <@${session?.user?.slackId}>.`,
+  after(() =>
+    notifyAdmins(
+      `Ticket ${ticketId} in program ${ticket.programId} was deleted on Unified Help by <@${session?.user?.slackId}>.`,
+    ),
   );
   await auditAction({
     action: "ticket.delete",
@@ -1683,8 +1700,10 @@ export async function setSlackUserBanned(
     where: { id: slackUserId },
     select: { username: true },
   });
-  await notifyAdmins(
-    `${slackUser?.username ?? slackUserId} was ${banned ? "banned" : "unbanned"} on Unified Help by <@${session?.user?.slackId}>${banned && trimmedReason ? ` (reason: ${trimmedReason})` : ""}.`,
+  after(() =>
+    notifyAdmins(
+      `${slackUser?.username ?? slackUserId} was ${banned ? "banned" : "unbanned"} on Unified Help by <@${session?.user?.slackId}>${banned && trimmedReason ? ` (reason: ${trimmedReason})` : ""}.`,
+    ),
   );
   await auditAction({
     action: banned ? "user.ban" : "user.unban",

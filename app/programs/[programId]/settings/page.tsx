@@ -18,7 +18,10 @@ export default async function SettingsPage({
 
   const org = await isOrg(programId);
   if (!org) {
-    await logUnauthorizedPageAccess(`/programs/${programId}/settings`);
+    await logUnauthorizedPageAccess(
+      `/programs/${programId}/settings`,
+      "/programs/[programId]/settings",
+    );
     return <Unauthorized />;
   }
 

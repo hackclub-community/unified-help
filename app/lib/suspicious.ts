@@ -1,5 +1,6 @@
 import { writeAuditLog, type AuditEntry } from "./audit";
 import { notifyAdmins } from "./slack";
+import { notifyAdminsThrottled } from "./alert-throttle";
 
 export type SuspiciousActor = {
   userId: string | null;
@@ -25,12 +26,16 @@ export async function recordSuspiciousActivity(
   actor: SuspiciousActor,
   entry: AuditEntry,
   summary: string,
+  alertKey?: string,
 ) {
   await writeAuditLog(
     { userId: actor.userId, slackId: actor.slackId },
     entry,
   );
-  await notifyAdmins(
-    `Suspicious activity on Unified Help: ${escapeSlack(summary)}. Actor: ${actorLabel(actor)}.`,
-  );
+  const text = `Suspicious activity on Unified Help: ${escapeSlack(summary)}. Actor: ${actorLabel(actor)}.`;
+  if (alertKey) {
+    await notifyAdminsThrottled(alertKey, text);
+  } else {
+    await notifyAdmins(text);
+  }
 }
