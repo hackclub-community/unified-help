@@ -51,7 +51,6 @@ export async function logUnauthorizedPageAccess(
   route: string = path,
 ) {
   const actor = await currentActor();
-  const anonymous = !actor.userId;
   after(() =>
     recordSuspiciousActivity(
       actor,
@@ -62,7 +61,7 @@ export async function logUnauthorizedPageAccess(
         details: { path },
       },
       `a visit to ${path} without permission`,
-      anonymous ? `anon-page:${route}` : undefined,
+      `unauthorized-page:${route}`,
     ),
   );
 }
