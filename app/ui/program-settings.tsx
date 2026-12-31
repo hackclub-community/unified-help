@@ -157,6 +157,7 @@ export default function ProgramSettings({
   const [supportBotName, setSupportBotName] = useState(program.supportBotName);
   const [nPlus, setNPlus] = useState(program.nPlus)
   const [claimed, setClaimed] = useState(program.claimed);
+  const resolverSupported = program.managed || nPlus;
   const [updateInfoErrors, setUpdateInfoErrors] = useState<UpdateInfoErrors>(
     {},
   );
@@ -576,7 +577,11 @@ export default function ProgramSettings({
               "If you enable this, we highly recommend to link a helper channel ID, not a helper user group for security purposes."}
           </Description>
         </Switch>
-        <Switch isSelected={allowResolver} onChange={setAllowResolver}>
+        <Switch
+          isSelected={allowResolver}
+          onChange={setAllowResolver}
+          isDisabled={!resolverSupported}
+        >
           <Switch.Content>
             <Switch.Control>
               <Switch.Thumb />
@@ -584,10 +589,9 @@ export default function ProgramSettings({
             Enable resolving and reopening through Unified Help
           </Switch.Content>
           <Description>
-            Helpers can resolve and reopen tickets directly through Unified
-            Help.{" "}
-            {!program.managed &&
-              "You must invite the @Unified Help Helper to your channel, and it must be added as a helper in your support bot&apos;s dashboard. Note that resolves in your support bot&apos;s dashboard will be attributed to Unified Help, not the helper. If you enable this, we highly recommend to link a helper channel ID, not a helper user group for security purposes."}
+            {resolverSupported
+              ? "Helpers can resolve and reopen tickets directly through Unified Help."
+              : "Resolving and reopening through Unified Help is only available for managed programs and Nephthys+ programs."}
           </Description>
         </Switch>
         <Button onClick={handleUpdateInfo}>

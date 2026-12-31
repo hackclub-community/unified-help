@@ -261,52 +261,13 @@ export async function replyAsUser(
   }
 }
 export async function postMessageAsResolver(
-  threadTs: string,
-  channel: string,
   message: string,
-  intro: string,
   nPlus: boolean,
   ticketId: string,
   programId: string,
 ) {
   if (nPlus) {
     await replyToTicket(ticketId, programId, message, false);
-  } else {
-    const safeMessage = sanitize(message);
-    await fetch("https://slack.com/api/chat.postMessage", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
-      },
-      body: new URLSearchParams({
-        token: process.env["SLACK_XOXC_TOKEN"]!,
-        channel: channel,
-        thread_ts: threadTs,
-        text: intro,
-      }),
-    });
-    await fetch("https://slack.com/api/chat.postMessage", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Cookie: `d=${process.env["SLACK_XOXD_TOKEN"]}`,
-      },
-      body: new URLSearchParams({
-        token: process.env["SLACK_XOXC_TOKEN"]!,
-        channel: channel,
-        thread_ts: threadTs,
-        blocks: JSON.stringify([
-          {
-            type: "section",
-            text: {
-              type: "mrkdwn",
-              text: safeMessage,
-            },
-          },
-        ]),
-      }),
-    });
   }
 }
 export async function sendAssignmentDM(

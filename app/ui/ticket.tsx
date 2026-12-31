@@ -194,6 +194,8 @@ export default function TicketUI({
   if (ticket && ticket.status === 2) {
     backgroundColor = "color-mix(in oklab, #22c55e 24%, var(--surface))";
   }
+  const resolverSupported =
+    !!ticket && (ticket.program.managed || ticket.program.nPlus);
 
   async function handleConnectTag(id: string) {
     try {
@@ -933,6 +935,7 @@ export default function TicketUI({
                             )}
                           </Button>
                           {ticket.program.allowResolver &&
+                            resolverSupported &&
                             ticket.status !== 2 && (
                               <ButtonGroup>
                                 <Button
@@ -981,6 +984,7 @@ export default function TicketUI({
                               </ButtonGroup>
                             )}
                           {ticket.program.allowResolver &&
+                            resolverSupported &&
                             ticket.status === 2 && (
                               <Button
                                 onClick={handleReopen}

@@ -1397,10 +1397,7 @@ export async function resolveTicket(ticketId: string) {
   }
 
   await postMessageAsResolver(
-    ticket.messageId,
-    ticket.program.channelId,
     "?resolve",
-    `Marked as resolved by <@${session.user.slackId}>.`,
     ticket.program.nPlus,
     ticket.id,
     ticket.programId,
@@ -1514,10 +1511,7 @@ export async function reopenTicket(ticketId: string) {
   }
 
   await postMessageAsResolver(
-    ticket.messageId,
-    ticket.program.channelId,
     "?reopen",
-    `This ticket was reopened by <@${session.user.slackId}>.`,
     ticket.program.nPlus,
     ticket.id,
     ticket.programId,
