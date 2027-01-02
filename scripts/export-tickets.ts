@@ -12,22 +12,32 @@ const STATUS_LABELS: Record<number, string> = {
   2: "Resolved",
 };
 
-function printUsage() {
-  console.log(`Usage: pnpm export-tickets <programId> [--out <file.xlsx>]
+const APP_BASE_URL = (
+  process.env["BETTER_AUTH_URL"] ?? "http://localhost:3000"
+).replace(/\/+$/, "");
 
-Exports every ticket in a program to an .xlsx spreadsheet.
+function printUsage() {
+  console.log(`Usage: pnpm export-tickets <programId> [--out <file.xlsx>] [--no-replies]
+
+Exports every ticket in a program to an .xlsx spreadsheet. Replies are
+exported to a second sheet, each linked back to its ticket.
 
 Arguments:
   <programId>        ID of the program to export (required)
 
 Options:
   --out <file.xlsx>  Output path (default: ./tickets-<programName>-<date>.xlsx)
-  -h, --help         Show this help`);
+  --no-replies       Only export the Tickets sheet
+  -h, --help         Show this help
+
+Ticket links use BETTER_AUTH_URL as the app base URL
+(default: http://localhost:3000).`);
 }
 
 function parseArgs(argv: string[]) {
   let programId: string | undefined;
   let out: string | undefined;
+  let includeReplies = true;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
@@ -40,6 +50,10 @@ function parseArgs(argv: string[]) {
       if (!out) throw new Error("--out requires a file path");
       continue;
     }
+    if (arg === "--no-replies") {
+      includeReplies = false;
+      continue;
+    }
     if (arg.startsWith("--")) throw new Error(`Unknown option: ${arg}`);
     if (programId) throw new Error(`Unexpected extra argument: ${arg}`);
     programId = arg;
@@ -49,7 +63,7 @@ function parseArgs(argv: string[]) {
     printUsage();
     process.exit(1);
   }
-  return { programId, out };
+  return { programId, out, includeReplies };
 }
 
 function safeFileSegment(s: string) {
@@ -66,8 +80,27 @@ function secondsOrBlank(n: number | null | undefined) {
   return n && n !== 0 ? Math.round(n * 100) / 100 : null;
 }
 
+function ticketUrl(programId: string, ticketId: string) {
+  return `${APP_BASE_URL}/programs/${programId}/ticket/${ticketId}`;
+}
+
+function styleHeader(sheet: ExcelJS.Worksheet) {
+  const header = sheet.getRow(1);
+  header.font = { bold: true };
+  header.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FFE5E7EB" },
+  };
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: sheet.columnCount },
+  };
+}
+
 async function main() {
-  const { programId, out } = parseArgs(process.argv.slice(2));
+  const { programId, out, includeReplies } = parseArgs(process.argv.slice(2));
 
   const program = await prisma.program.findUnique({
     where: { id: programId },
@@ -98,9 +131,11 @@ async function main() {
   workbook.creator = "unified-help export-tickets";
   workbook.created = new Date();
 
+  // ---- Tickets sheet ----
   const sheet = workbook.addWorksheet("Tickets");
   sheet.columns = [
     { header: "Ticket ID", key: "id", width: 38 },
+    { header: "Ticket Link", key: "link", width: 30 },
     { header: "Message ID", key: "messageId", width: 18 },
     { header: "Status", key: "status", width: 12 },
     { header: "Created", key: "dateCreated", width: 22 },
@@ -119,23 +154,12 @@ async function main() {
     { header: "Internal Notes", key: "inotes", width: 14 },
     { header: "Message", key: "message", width: 80 },
   ];
-
-  const header = sheet.getRow(1);
-  header.font = { bold: true };
-  header.fill = {
-    type: "pattern",
-    pattern: "solid",
-    fgColor: { argb: "FFE5E7EB" },
-  };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: sheet.columnCount },
-  };
+  styleHeader(sheet);
 
   for (const t of tickets) {
-    sheet.addRow({
+    const row = sheet.addRow({
       id: t.id,
+      link: ticketUrl(program.id, t.id),
       messageId: t.messageId,
       status: STATUS_LABELS[t.status] ?? `Unknown (${t.status})`,
       dateCreated: t.dateCreated,
@@ -154,12 +178,81 @@ async function main() {
       inotes: t._count.inotes,
       message: clampText(t.message),
     });
+    const linkCell = row.getCell("link");
+    linkCell.value = { text: "Open ticket", hyperlink: ticketUrl(program.id, t.id) };
+    linkCell.font = { color: { argb: "FF2563EB" }, underline: true };
   }
 
   for (const key of ["dateCreated", "dateIndexed", "assignDate", "resolveDate"]) {
     sheet.getColumn(key).numFmt = "yyyy-mm-dd hh:mm:ss";
   }
   sheet.getColumn("message").alignment = { wrapText: true, vertical: "top" };
+
+  // ---- Replies sheet ----
+  let replyCount = 0;
+  if (includeReplies) {
+    const replies = await prisma.reply.findMany({
+      where: { ticket: { programId: program.id } },
+      orderBy: [{ ticketId: "asc" }, { dateCreated: "asc" }],
+      include: {
+        slackUser: { select: { username: true, id: true } },
+        ticket: { select: { id: true, messageId: true, status: true, dateCreated: true } },
+      },
+    });
+    replyCount = replies.length;
+    console.log(`Found ${replyCount} reply(ies).`);
+
+    const repliesSheet = workbook.addWorksheet("Replies");
+    repliesSheet.columns = [
+      { header: "Ticket ID", key: "ticketId", width: 38 },
+      { header: "Ticket Link", key: "ticketLink", width: 30 },
+      { header: "Ticket Message ID", key: "ticketMessageId", width: 18 },
+      { header: "Ticket Status", key: "ticketStatus", width: 14 },
+      { header: "Ticket Created", key: "ticketCreated", width: 22 },
+      { header: "Reply ID", key: "id", width: 38 },
+      { header: "Reply Message ID", key: "messageId", width: 18 },
+      { header: "Reply #", key: "index", width: 10 },
+      { header: "Author", key: "author", width: 24 },
+      { header: "Author Slack ID", key: "authorId", width: 16 },
+      { header: "Created", key: "dateCreated", width: 22 },
+      { header: "Indexed", key: "dateIndexed", width: 22 },
+      { header: "Message", key: "message", width: 80 },
+    ];
+    styleHeader(repliesSheet);
+
+    // Position of each reply within its ticket (1-based, oldest first).
+    const positionByTicket = new Map<string, number>();
+
+    for (const r of replies) {
+      const position = (positionByTicket.get(r.ticketId) ?? 0) + 1;
+      positionByTicket.set(r.ticketId, position);
+
+      const url = ticketUrl(program.id, r.ticketId);
+      const row = repliesSheet.addRow({
+        ticketId: r.ticketId,
+        ticketLink: url,
+        ticketMessageId: r.ticket.messageId,
+        ticketStatus: STATUS_LABELS[r.ticket.status] ?? `Unknown (${r.ticket.status})`,
+        ticketCreated: r.ticket.dateCreated,
+        id: r.id,
+        messageId: r.messageId ?? null,
+        index: position,
+        author: r.slackUser.username,
+        authorId: r.slackUser.id,
+        dateCreated: r.dateCreated,
+        dateIndexed: r.dateIndexed,
+        message: clampText(r.message),
+      });
+      const linkCell = row.getCell("ticketLink");
+      linkCell.value = { text: "Open ticket", hyperlink: url };
+      linkCell.font = { color: { argb: "FF2563EB" }, underline: true };
+    }
+
+    for (const key of ["ticketCreated", "dateCreated", "dateIndexed"]) {
+      repliesSheet.getColumn(key).numFmt = "yyyy-mm-dd hh:mm:ss";
+    }
+    repliesSheet.getColumn("message").alignment = { wrapText: true, vertical: "top" };
+  }
 
   const outPath =
     out ??
@@ -170,15 +263,14 @@ async function main() {
     );
 
   await workbook.xlsx.writeFile(outPath);
-  console.log(`Wrote ${tickets.length} ticket(s) to ${outPath}`);
+  console.log(
+    `Wrote ${tickets.length} ticket(s)${includeReplies ? ` and ${replyCount} reply(ies)` : ""} to ${outPath}`,
+  );
 }
 
 main()
   .catch((err) => {
-    console.error(
-      "Export failed:",
-      err instanceof Error ? err.message : err,
-    );
+    console.error("Export failed:", err instanceof Error ? err.message : err);
     process.exitCode = 1;
   })
   .finally(async () => {
